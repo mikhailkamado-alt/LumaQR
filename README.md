@@ -1,58 +1,35 @@
-# LumaQR 1.3.2 — Luma Family Glass
+<p align="center"><img src="docs/assets/icon.png" width="112" alt="LumaQR icon"></p>
+<h1 align="center">LumaQR</h1>
+<p align="center">QR code scanner and generator · Luma Glass · Android</p>
+<p align="center"><a href="https://github.com/mikhailkamado-alt/LumaQR/releases/tag/v1.3.2">Download APK · v1.3.2</a> · <a href="https://github.com/mikhailkamado-alt/LumaQR/releases">All releases</a></p>
 
+## Features
 
+- Scan QR codes
+- Generate QR codes
+- Access scan history
 
-Сканер и генератор QR-кодов для Android с локальной историей.
+## Design
 
-**[Скачать APK](docs/DOWNLOAD.md)** · Android **8.0** и новее · Офлайн
+AMOLED black, minimal controls and the Luma Glass visual style.
 
-## Возможности
+## Installation
 
-- Сканирование камерой и распознавание QR с изображений.
-- Генерация QR для текста, ссылки и сети Wi‑Fi. Экспорт PNG.
-- Локальная история и избранное. Открытие ссылок по запросу.
+Download the APK from Releases and open it on your Android device. Only allow installation from a trusted source. APK signatures and device compatibility have not been independently verified.
 
-**Установка 1.3.2.** Пакет app.luma.qr, versionCode 7. Подписано ключом версии 1.3.1; обновление этой версии сохраняет данные. APK с другими сертификатами несовместимы.
+## Build from source
 
-## Дизайн Luma Glass
+Open the project in Android Studio with the appropriate Android SDK and JDK, or run `./gradlew assembleDebug` from the project root if the Gradle wrapper is available.
 
-AMOLED Black, тёмные статические стеклянные градиенты, тонкие контуры, новый адаптивный логотип и монохромная иконка для Android 13+. Композиция экранов и обработка QR-кодов сохранены.
+See [original project documentation](docs/README-original.md).
 
-## История версий
+## Version history
 
-| Версия | Изменения |
-| --- | --- |
-| [1.0](docs/releases/1.0.md) | Первая версия сканера, генератора и истории с мятно-фиолетовой темой. |
-| [1.1](docs/releases/1.1.md) | Чёрный интерфейс Liquid Glass, обновлённый сканер на Camera2 и отдельная сборка Black. |
-| 1.3.2 | Более лёгкие QR-элементы в фирменной иконке; прежние пропорции карточек. |
-| 1.3.1 | Иконка Silver Glass с четырьмя симметричными элементами; новый сертификат локальной сборки. |
-| 1.3 | Материалы, шапка, Cover и Adaptive Icon на основе LumaText 1.2.1. |
-| 1.2.1 | Название LumaQR без пробела; без функциональных изменений. |
-| 1.2 | Luma Glass, обновлённая иконка, более тёмные поверхности и быстрые анимации. |
+Historical source snapshots are available through Git tags. See [Releases](https://github.com/mikhailkamado-alt/LumaQR/releases) for archived APKs.
 
-История Git восстановлена из сохранившихся архивов исходников. Коммиты отражают порядок сохранившихся версий и дату восстановления.
+## Luma collection
 
-## Первая версия → 1.1 (архив)
-
-![LumaQR 1.0 и 1.1. Первый экран сканера](docs/images/evolution.webp)
-
-## Разрешения и данные
-
-Для сканирования нужна камера. Изображения выбираются через системное окно. История и настройки хранятся на устройстве. В 1.0 также заявлено разрешение VIBRATE.
-
-## Сборка
-
-JDK 17, Android SDK Platform 35, Build Tools 35.0.0. Откройте корень проекта в Android Studio или выполните:
-
-```bash
-chmod +x gradlew
-./gradlew :app:assembleRelease
-```
-
-Для первого запуска Gradle нужна загрузка зависимостей. В репозитории есть Gradle Wrapper. Для собственной подписи используйте свой ключ в Android Studio. Подробности и проверки описаны в [инструкции](docs/BUILD.md).
-
-## Лицензии
-
-Лицензия на код приложения ожидает согласования владельцем.
-
-В приложение встроен ZXing Core 3.5.3 (Apache License 2.0). Лицензии, уведомления и перечень компонентов см. в [docs/third-party](docs/third-party/).
+- [LumaQR](https://github.com/mikhailkamado-alt/LumaQR)
+- [LumaText](https://github.com/mikhailkamado-alt/LumaText)
+- [LumaDeadlines](https://github.com/mikhailkamado-alt/LumaDeadlines)
+- [Luma2FA](https://github.com/mikhailkamado-alt/Luma2FA)
