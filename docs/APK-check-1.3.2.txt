@@ -1,0 +1,38 @@
+app.luma.qr 195529 6a40c7848ea62ef103c46b93bcf642b6ee43ff3e1d404a8466e5c5e1a522e3d3
+OK signature v2/v3
+Signer #1 certificate SHA-256 digest: 3a3831e17559570267f83f5fa1421c547554acf49271da62016ae01a3fb47c4a
+OK package, version
+OK app label
+OK SDK 26–35
+OK CAMERA only
+OK launcher and provider authority
+OK no declared services, receivers or debuggable flag, private provider
+OK archive CRC
+OK uncompressed DEX and resources.arsc
+OK Apache-2.0.txt
+OK NOTICE.txt
+OK packaged DEX matches the R8 output
+OK MainActivity entry point
+OK PngProvider entry point
+OK onCreate
+OK onResume
+OK onPause
+OK onDestroy
+OK onActivityResult
+OK onRequestPermissionsResult
+OK onImageAvailable
+OK openFile
+OK onSurfaceTextureUpdated
+OK LumaText graphite/silver and scan status colors
+OK no cross-window blur
+OK no wallpaper or frame timer
+OK no unused or missing drawable resources
+OK res/mipmap-anydpi-v26/ic_launcher.xml
+OK res/mipmap-anydpi-v33/ic_launcher.xml
+OK icon_front
+OK icon_back
+OK icon_mono
+OK icon_brand
+OK Android 12+ launch logo
+OK lumaqr_silver_icon
+OK lumaqr_silver_brand

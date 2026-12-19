@@ -36,7 +36,7 @@ print(next(line for line in sig.splitlines() if "certificate SHA-256 digest" in 
 execute("zipalign", "-c", "4", apk)
 badge = execute("aapt2", "dump", "badging", apk)
 xml = execute("aapt2", "dump", "xmltree", "--file", "AndroidManifest.xml", apk)
-check("name='" + package + "' versionCode='6' versionName='1.3.1'" in badge, "package, version")
+check("name='" + package + "' versionCode='7' versionName='1.3.2'" in badge, "package, version")
 check("application-label:'" + ("LumaQR Black" if args.alongside else "LumaQR") + "'" in badge, "app label")
 check("minSdkVersion:'26'" in badge and "targetSdkVersion:'35'" in badge, "SDK 26–35")
 check(re.findall(r"^uses-permission: name='([^']+)'", badge, re.M)

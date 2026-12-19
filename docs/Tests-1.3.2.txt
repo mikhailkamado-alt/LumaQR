@@ -1,0 +1,8 @@
+ZXing 3.5.3 SHA-256 OK
+OK  Ссылка
+OK  Текст
+OK  Телефон
+OK  Сеть Wi-Fi
+OK  Почта
+OK  Сеть Wi-Fi
+All checks passed.
