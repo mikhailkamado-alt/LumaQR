@@ -36,7 +36,7 @@ print(next(line for line in sig.splitlines() if "certificate SHA-256 digest" in 
 execute("zipalign", "-c", "4", apk)
 badge = execute("aapt2", "dump", "badging", apk)
 xml = execute("aapt2", "dump", "xmltree", "--file", "AndroidManifest.xml", apk)
-check("name='" + package + "' versionCode='4' versionName='1.2.1'" in badge, "package, version")
+check("name='" + package + "' versionCode='5' versionName='1.3'" in badge, "package, version")
 check("application-label:'" + ("LumaQR Black" if args.alongside else "LumaQR") + "'" in badge, "app label")
 check("minSdkVersion:'26'" in badge and "targetSdkVersion:'35'" in badge, "SDK 26–35")
 check(re.findall(r"^uses-permission: name='([^']+)'", badge, re.M)
@@ -65,11 +65,24 @@ src = root / "app/src/main"
 files = [*src.rglob("*.java"), *src.rglob("*.xml")]
 source = "\n".join(f.read_text() for f in files)
 rgb = re.findall(r"(?:#|0x)([0-9a-fA-F]{8}|[0-9a-fA-F]{6})\b", source)
-status_colors = {"92d3a7", "d69b9b", "201919", "171212", "100d0d", "151010"}
+status_colors = {"92d3a7", "d69b9b"}
+# LumaText's actual graphite/silver pigments (subtle cool grays).
+status_colors |= {"484b51", "1a1c21", "09090a", "666970", "323338", "1a1b1d",
+                  "303135", "e6e7ea", "9fa1a7", "85888e", "37393d", "131418",
+                  "62656d", "141517", "111214"}
 check(all(code[-6:-4] == code[-4:-2] == code[-2:] or code[-6:].lower() in status_colors
-          for code in rgb), "monochrome UI with explicitly allowed status colors")
+          for code in rgb), "LumaText graphite/silver and scan status colors")
 check("setBackgroundBlurRadius" not in source, "no cross-window blur")
 check("Backdrop" not in source and "postInvalidateDelayed" not in source, "no wallpaper or frame timer")
 drawables = {f.stem for f in (src / "res/drawable").glob("*.xml")}
 refs = set(re.findall(r"(?:R\.drawable\.|@drawable/)([a-z0-9_]+)", source))
 check(drawables == refs, "no unused or missing drawable resources")
+
+with zipfile.ZipFile(apk) as archive:
+    for resource in ["res/mipmap-anydpi-v26/ic_launcher.xml",
+                     "res/mipmap-anydpi-v33/ic_launcher.xml"]:
+        check(resource in archive.namelist(), resource)
+    for resource in ["icon_front", "icon_back", "icon_mono", "icon_brand"]:
+        check("res/drawable/" + resource + ".xml" in archive.namelist(), resource)
+check("@drawable/icon_front" in (src / "res/values-v31/styles.xml").read_text(),
+      "Android 12+ launch logo")

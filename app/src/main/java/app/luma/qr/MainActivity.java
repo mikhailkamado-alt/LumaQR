@@ -367,12 +367,14 @@ public final class MainActivity extends Ui {
         ImageView brand = icon(R.drawable.icon_brand, 0);
         header.addView(brand, lp(34, 34));
         space(header, 9);
-        TextView word = txt("Luma", 26, WHITE, true);
+        android.text.SpannableString name = new android.text.SpannableString("LumaQR");
+        name.setSpan(new android.text.style.ForegroundColorSpan(MUTED), 4, 6,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        TextView word = txt("LumaQR", 27, WHITE, true);
+        word.setText(name);
         word.setLetterSpacing(-.04f);
-        TextView suffix = txt("QR", 26, WHITE, false);
-        suffix.setLetterSpacing(-.035f);
-        header.addView(word, lp(AUTO, 42));
-        header.addView(suffix, flex(42));
+        fit(word, 18, 27);
+        header.addView(word, flex(44));
         header.addView(
                 circle(
                         R.drawable.ic_gear,
@@ -683,7 +685,7 @@ public final class MainActivity extends Ui {
         if (animate && motion()) {
             card.setAlpha(.2f);
             card.setTranslationY(dp(6));
-            card.animate().alpha(1).translationY(0).setDuration(180).start();
+            card.animate().alpha(1).translationY(0).setDuration(APPEAR_MS).setInterpolator(EASE).start();
         }
         pad(card, 16, 15);
         panel(card, 27, PANEL);
@@ -1463,7 +1465,7 @@ public final class MainActivity extends Ui {
         note.addView(privacy, lp(ALL, AUTO));
         box.addView(note, lp(ALL, AUTO));
         space(box, 20);
-        TextView version = center("LumaQR 1.2.1   ·   ZXing 3.5.3   ·   Лицензия", 13, MUTED, false);
+        TextView version = center("LumaQR 1.3   ·   ZXing 3.5.3   ·   Лицензия", 13, MUTED, false);
         press(version, this::license);
         box.addView(version, lp(ALL, 48));
     }

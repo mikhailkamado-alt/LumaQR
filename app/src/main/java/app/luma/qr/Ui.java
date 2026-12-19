@@ -34,7 +34,7 @@ abstract class Ui extends Activity {
     private boolean lowRam;
     boolean haptics = true;
     private static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
-    private static final TimeInterpolator EASE = new PathInterpolator(.18f, .8f, .23f, 1f);
+    static final TimeInterpolator EASE = new PathInterpolator(.18f, .76f, .19f, 1f);
     boolean reducedEffects() {
         return lowRam || getSystemService(PowerManager.class).isPowerSaveMode();
     }
@@ -47,7 +47,7 @@ abstract class Ui extends Activity {
         if (haptics) v.performHapticFeedback(success
                 ? (Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.CONFIRM
                         : HapticFeedbackConstants.VIRTUAL_KEY)
-                : HapticFeedbackConstants.CLOCK_TICK);
+                : HapticFeedbackConstants.VIRTUAL_KEY);
     }
 
 
@@ -179,11 +179,11 @@ abstract class Ui extends Activity {
         GradientDrawable mask = new GradientDrawable();
         mask.setColor(Color.WHITE);
         mask.setCornerRadius(dp(24));
-        v.setForeground(new RippleDrawable(ColorStateList.valueOf(0x16ffffff), null, mask));
+        v.setForeground(new RippleDrawable(ColorStateList.valueOf(0x1affffff), null, mask));
         if (!lowRam && motion()) {
             StateListAnimator press = new StateListAnimator();
             press.addState(new int[]{android.R.attr.state_pressed, android.R.attr.state_enabled},
-                    pressScale(.972f, PRESS_MS, EASE));
+                    pressScale(.97f, PRESS_MS, EASE));
             press.addState(new int[0], pressScale(1f, RELEASE_MS, EASE));
             v.setStateListAnimator(press);
         }
@@ -294,17 +294,17 @@ abstract class Ui extends Activity {
     LinearLayout button(String title, int res, int style, Runnable tap) {
         LinearLayout b = row();
         b.setGravity(CENTER);
-        pad(b, 12, 0);
+        pad(b, 9, 0);
         panel(b, 30, style);
         if (tap != null) press(b, tap);
         b.setContentDescription(title);
-        int color = style == DANGER ? ERROR : WHITE;
+        int color = WHITE;
         if (res != 0) {
             b.addView(icon(res, color), lp(21, 21));
-            space(b, 9);
+            space(b, 8);
         }
-        TextView t = center(title, 16, color, true);
-        fit(t, 11, style == ACTION ? 16 : 15);
+        TextView t = center(title, 15, color, true);
+        fit(t, 11, 15);
         b.addView(t, lp(AUTO, 27));
         return b;
     }
@@ -371,14 +371,13 @@ abstract class Ui extends Activity {
         page = column();
         content.addView(page, frame(ALL, ALL));
         if (animate) {
-            page.setAlpha(.12f);
+            page.setAlpha(.2f);
             if (!enteringScanner && !reduced) {
                 page.setTranslationY(dp(10));
-                page.setScaleX(.988f);
-                page.setScaleY(.988f);
+
             }
             page.animate().alpha(1).translationY(0).scaleX(1).scaleY(1)
-                    .setDuration(reduced ? 150 : 235).setInterpolator(EASE).start();
+                    .setDuration(APPEAR_MS).setInterpolator(EASE).start();
         }
     }
 
@@ -480,7 +479,7 @@ abstract class Ui extends Activity {
         nav.select(selection, visible);
         if (!visible && motion()) {
             nav.setAlpha(0f);
-            nav.animate().alpha(1).setDuration(170).setInterpolator(EASE).start();
+            nav.animate().alpha(1).setDuration(APPEAR_MS).setInterpolator(EASE).start();
         }
     }
 
@@ -490,11 +489,17 @@ abstract class Ui extends Activity {
         popup = dialog;
         dialog.setOnDismissListener(d -> { if (popup == dialog) popup = null; });
         LinearLayout box = column();
-        pad(box, 20, 20);
-        box.addView(txt(title, 21, WHITE, true), lp(ALL, AUTO));
+        box.setPadding(dp(13), dp(10), dp(13), dp(22));
+        panel(box, 27, PANEL);
+        TextView heading = txt(title, 20, WHITE, true);
+        heading.setPadding(dp(9), dp(7), dp(9), dp(7));
+        box.addView(heading, lp(ALL, AUTO));
         space(box, 13);
         ScrollView scroll = new ScrollView(this);
-        scroll.addView(txt(message, 15, MUTED, false), frame(ALL, AUTO));
+        TextView note = txt(message, 15, MUTED, false);
+        pad(note, 10, 9);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.addView(note, frame(ALL, AUTO));
         LinearLayout.LayoutParams textParams = lp(ALL, AUTO);
         textParams.weight = 1;
         box.addView(scroll, textParams);
@@ -509,15 +514,20 @@ abstract class Ui extends Activity {
             if (action != null) action.run();
         }), flex(48));
         box.addView(actions, lp(ALL, 48));
-        dialog.setContentView(box);
+        FrameLayout wrapper = new FrameLayout(this);
+        wrapper.setPadding(dp(10), dp(12), dp(10), dp(10));
+        wrapper.addView(box, frame(ALL, AUTO));
+        dialog.setContentView(wrapper);
         Window w = dialog.getWindow();
-        w.setBackgroundDrawable(new Glass(density, 28, PANEL));
-        w.setDimAmount(.62f);
+        w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        w.setDimAmount(.64f);
+        w.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         w.setWindowAnimations(motion() ? R.style.GlassWindow : 0);
         dialog.setCanceledOnTouchOutside(true);
         dialog.show();
         int width = root.getWidth() > 0 ? root.getWidth() : getResources().getDisplayMetrics().widthPixels;
-        w.setLayout(Math.max(1, Math.min(dp(440), width - dp(36))), AUTO);
+        w.setLayout(Math.max(1, Math.min(dp(540), width)), AUTO);
     }
 
     LinearLayout titleRow(String name, Runnable back) {

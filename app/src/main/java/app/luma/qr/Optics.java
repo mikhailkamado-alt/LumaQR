@@ -4,7 +4,7 @@ import static android.graphics.Shader.TileMode.CLAMP;
 
 import android.content.Context;
 import android.graphics.*;
-import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 
 /** Monochrome materials. No captured background bitmaps or frame-by-frame shaders. */
@@ -13,77 +13,109 @@ final class Optics {
     static final int WHITE = 0xfff5f5f5, MUTED = 0xffa0a0a0, INK = Color.BLACK;
     static final int SURFACE = 0xff0d0d0d, GLASS = 0xff141414, SELECTED = 0xff202020;
     static final int INACTIVE = 0xff707070, SUCCESS = 0xff92d3a7, ERROR = 0xffd69b9b;
-    static final int DIVIDER = 0x16ffffff;
-    static final int PRESS_MS = 100, RELEASE_MS = 155, TAB_MS = 220;
+    static final int DIVIDER = 0x1affffff;
+    static final int PRESS_MS = 95, RELEASE_MS = 175, TAB_MS = 220, APPEAR_MS = 220;
 
-    static final class Glass extends Drawable {
-        private static final int[][] FILLS = {
-            {0xff171717, SURFACE, 0xff090909, 0xff0c0c0c},
-            {0xee202020, 0xee141414, 0xf0090909, 0xf00d0d0d},
-            {0xff303030, SELECTED, 0xff141414, 0xff181818},
-            {0xff252525, SELECTED, 0xff151515, 0xff181818},
-            {0xff101010, 0xff0c0c0c, 0xff0d0d0d, 0xff101010},
-            {0xff201919, 0xff171212, 0xff100d0d, 0xff151010}
-        };
-        private static final float[] STOPS = {0, .23f, .8f, 1};
-        private static final float[] RIM_STOPS = {0, .23f, .52f, .78f, 1};
-        private final float radius, stroke;
-        private final int kind;
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
-        private final RectF rect = new RectF();
-        private Shader tint, rim;
+    /** Native vertical materials from LumaText 1.2.1 Glass.glass/surface/solid. */
+    static final class Glass extends GradientDrawable {
+        private static final int[] CARD = {0xff131313, SURFACE, 0xff0a0a0a};
+        private static final int[] BUTTON = {0xff191919, GLASS, 0xff101010};
+        private static final int[] PRIMARY = {0xff272727, SELECTED, 0xff1a1a1a};
 
         Glass(float density, float radius, int kind) {
-            this.radius = radius * density;
-            this.kind = kind;
-            stroke = Math.max(1f, density * .65f);
+            super(Orientation.TOP_BOTTOM,
+                    kind == PANEL ? CARD : kind == ACTION || kind == ACTIVE ? PRIMARY : BUTTON);
+            setCornerRadius(radius * density);
+            if (kind == FIELD) setColor(SURFACE);
+            setStroke(Math.max(1, Math.round(density * .65f)),
+                    kind == ACTION || kind == ACTIVE ? 0x44ffffff
+                    : kind == PANEL ? 0x22ffffff : kind == FIELD ? DIVIDER : 0x26ffffff);
         }
-
-        @Override protected void onBoundsChange(Rect b) {
-            if (b.isEmpty()) {
-                rect.setEmpty();
-                return;
-            }
-            rect.set(b);
-            rect.inset(stroke / 2f, stroke / 2f);
-            tint = new LinearGradient(b.left, b.top, b.left + b.height() * .045f, b.bottom,
-                    FILLS[kind], STOPS, CLAMP);
-            int shine = kind == ACTION ? 0x69ffffff : kind == ACTIVE ? 0x48ffffff
-                    : kind == FIELD ? 0x25ffffff : kind == DANGER ? 0x54d69b9b : 0x50ffffff;
-            rim = new LinearGradient(b.left, b.top, b.right, b.bottom,
-                    new int[] {shine, 0x24ffffff, 0x16ffffff, 0x1bffffff, 0x32ffffff},
-                    RIM_STOPS, CLAMP);
-        }
-
-        @Override public void draw(Canvas canvas) {
-            if (rect.isEmpty()) return;
-            paint.setStyle(Paint.Style.FILL);
-            paint.setShader(tint);
-            canvas.drawRoundRect(rect, radius, radius, paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(stroke);
-            paint.setShader(rim);
-            canvas.drawRoundRect(rect, radius, radius, paint);
-        }
-
-        @Override public void getOutline(Outline outline) { outline.setRoundRect(getBounds(), radius); }
-        @Override public void setAlpha(int a) { paint.setAlpha(a); invalidateSelf(); }
-        @Override public void setColorFilter(ColorFilter f) { paint.setColorFilter(f); invalidateSelf(); }
-        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
-    /** One static vector, matching the launcher artwork. */
+    /** LumaText Cover's stacked graphite pages, adapted to the QR emblem.
+     *  All materials and paths are cached; there is no animation, bitmap or blur. */
     static final class Crystal extends View {
-        private final Drawable logo;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path glyph = new Path();
+        private final Shader aura = new RadialGradient(170, 103, 159,
+                new int[]{0xff484b51, 0xff1a1c21, 0x0009090a},
+                new float[]{0, .58f, 1}, CLAMP);
+        private final Shader front = new LinearGradient(110, 25, 205, 158,
+                new int[]{0xff666970, 0xff323338, 0xff1a1b1d, 0xff303135},
+                new float[]{0, .33f, .78f, 1}, CLAMP);
+        private final Shader edge = new LinearGradient(135, 22, 177, 150,
+                new int[]{0xffffffff, 0x40ffffff, 0x86ffffff}, null, CLAMP);
+        private final Shader foil = new LinearGradient(155, 57, 195, 128,
+                new int[]{0xffffffff, 0xffe6e7ea, 0xff9fa1a7}, null, CLAMP);
+        private final Shader under = new LinearGradient(137, 19, 160, 156,
+                new int[]{0xff85888e, 0xff37393d, 0xff131418}, null, CLAMP);
+
         Crystal(Context c) {
             super(c);
-            logo = c.getDrawable(R.drawable.icon_plate).mutate();
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            glyph.setFillType(Path.FillType.EVEN_ODD);
+            finder(139, 61);
+            finder(177, 61);
+            finder(139, 99);
+            // The asymmetrical bottom-right QR modules mirror the launcher symbol.
+            glyph.moveTo(171, 96);
+            glyph.lineTo(188, 96); glyph.lineTo(188, 107);
+            glyph.lineTo(195, 107); glyph.lineTo(195, 94);
+            glyph.lineTo(205, 94); glyph.lineTo(205, 115);
+            glyph.lineTo(191, 115); glyph.lineTo(191, 125);
+            glyph.lineTo(179, 125); glyph.lineTo(179, 109);
+            glyph.lineTo(171, 109); glyph.close();
         }
-        @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-            int side = Math.min(w, h);
-            logo.setBounds((w-side)/2, (h-side)/2, (w+side)/2, (h+side)/2);
+
+        private void finder(float x, float y) {
+            glyph.addRoundRect(x, y, x + 24, y + 24, 2, 2, Path.Direction.CW);
+            glyph.addRect(x + 6, y + 6, x + 18, y + 18, Path.Direction.CW);
+            glyph.addRect(x + 9, y + 9, x + 15, y + 15, Path.Direction.CW);
         }
-        @Override public void onDraw(Canvas c) { logo.draw(c); }
+
+        private void paper(Canvas c, int tilt, int dx, int dy, Shader bg, boolean main) {
+            c.save();
+            c.translate(dx, dy);
+            c.rotate(tilt, 170, 98);
+            p.setStyle(Paint.Style.FILL);
+            p.setShader(null);
+            p.setColor(0x41000000);
+            c.drawRoundRect(121, 33, 224, 164, 14, 14, p);
+            p.setShader(bg);
+            p.setAlpha(255);
+            c.drawRoundRect(119, 28, 221, 158, 13, 13, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(1.1f);
+            p.setShader(edge);
+            p.setAlpha(main ? 245 : 135);
+            c.drawRoundRect(119, 28, 221, 158, 13, 13, p);
+            if (main) {
+                p.setStyle(Paint.Style.FILL);
+                p.setShader(foil);
+                p.setAlpha(255);
+                c.drawPath(glyph, p);
+            }
+            p.setShader(null);
+            c.restore();
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            float scale = Math.min(getWidth() / 220f, getHeight() / 195f);
+            if (scale <= 0) return;
+            int save = c.save();
+            c.translate(getWidth() / 2f - 170 * scale, getHeight() / 2f - 97 * scale);
+            c.scale(scale, scale);
+            p.setStyle(Paint.Style.FILL);
+            p.setShader(aura);
+            p.setAlpha(255);
+            c.drawRect(-120, -60, 460, 260, p);
+            p.setShader(null);
+            paper(c, -16, -24, 5, under, false);
+            paper(c, 14, 23, 4, under, false);
+            paper(c, -3, 0, -1, front, true);
+            c.restoreToCount(save);
+        }
     }
 
     static final class Finder extends View {
