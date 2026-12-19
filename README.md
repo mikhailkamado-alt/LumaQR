@@ -3,13 +3,16 @@
 <p align="center">QR code scanner and generator · Luma Glass · Android</p>
 <p align="center"><a href="https://github.com/mikhailkamado-alt/LumaQR/releases/tag/v1.3.2">Download APK · v1.3.2</a> · <a href="https://github.com/mikhailkamado-alt/LumaQR/releases">All releases</a></p>
 
+<p align="center"><a href="docs/images/LumaQR.jpg"><img src="docs/images/LumaQR.jpg" width="420" alt="LumaQR — QR scanner"></a></p>
+
 ## Features
 
 - Scan QR codes
 - Generate QR codes
 - Access scan history
 
-## Screenshots · v1.1
+<details>
+<summary>Archived screenshots · v1.1</summary>
 
 Archived screenshots in Russian. The current interface may differ.
 
@@ -18,6 +21,8 @@ Archived screenshots in Russian. The current interface may differ.
   <a href="docs/images/screens/qr11-create.webp"><img src="docs/images/screens/qr11-create.webp" width="240" alt="LumaQR create"></a>
   <a href="docs/images/screens/qr11-result.webp"><img src="docs/images/screens/qr11-result.webp" width="240" alt="LumaQR result"></a>
 </p>
+
+</details>
 
 ## Design
 
