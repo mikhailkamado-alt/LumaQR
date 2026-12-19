@@ -1,27 +1,32 @@
+# Generated files and workstation settings
 .gradle/
+.kotlin/
 .idea/
-local.properties
 build/
-app/build/
+out/
+local.properties
 *.iml
-*.jks
-*.keystore
-*.p12
-*.apk
-*.pass
-*.pem
-*.pk8
-*.idsig
+.DS_Store
 
-# Local credentials and Android signing material
-.env
-.env.*
-*.p12
-*.pfx
-*.jks
-*.keystore
-*.pass
-*.pem
-*.key
+# APK and signature artifacts belong in Releases
 *.apk
 *.aab
+*.idsig
+mapping.txt
+*.log
+
+# Local keys, configuration and application data
+.env
+.env.*
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.pass
+*.luma2fa
+*.db
+*.db-*
+*.sqlite
+*.sqlite3

@@ -36,7 +36,7 @@ print(next(line for line in sig.splitlines() if "certificate SHA-256 digest" in 
 execute("zipalign", "-c", "4", apk)
 badge = execute("aapt2", "dump", "badging", apk)
 xml = execute("aapt2", "dump", "xmltree", "--file", "AndroidManifest.xml", apk)
-check("name='" + package + "' versionCode='2' versionName='1.1'" in badge, "package, version")
+check("name='" + package + "' versionCode='3' versionName='1.2'" in badge, "package, version")
 check("minSdkVersion:'26'" in badge and "targetSdkVersion:'35'" in badge, "SDK 26–35")
 check(re.findall(r"^uses-permission: name='([^']+)'", badge, re.M)
       == ["android.permission.CAMERA"], "CAMERA only")
@@ -64,7 +64,10 @@ src = root / "app/src/main"
 files = [*src.rglob("*.java"), *src.rglob("*.xml")]
 source = "\n".join(f.read_text() for f in files)
 rgb = re.findall(r"(?:#|0x)([0-9a-fA-F]{8}|[0-9a-fA-F]{6})\b", source)
-check(all(code[-6:-4] == code[-4:-2] == code[-2:] for code in rgb), "monochrome UI literals")
+status_colors = {"92d3a7", "d69b9b", "201919", "171212", "100d0d", "151010"}
+check(all(code[-6:-4] == code[-4:-2] == code[-2:] or code[-6:].lower() in status_colors
+          for code in rgb), "monochrome UI with explicitly allowed status colors")
+check("setBackgroundBlurRadius" not in source, "no cross-window blur")
 check("Backdrop" not in source and "postInvalidateDelayed" not in source, "no wallpaper or frame timer")
 drawables = {f.stem for f in (src / "res/drawable").glob("*.xml")}
 refs = set(re.findall(r"(?:R\.drawable\.|@drawable/)([a-z0-9_]+)", source))

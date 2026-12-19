@@ -18,6 +18,8 @@ import android.util.TypedValue;
 import android.view.*;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 abstract class Ui extends Activity {
     static final int ALL = MATCH_PARENT, AUTO = WRAP_CONTENT, CENTER = Gravity.CENTER;
@@ -33,10 +35,6 @@ abstract class Ui extends Activity {
     boolean haptics = true;
     private static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
     private static final TimeInterpolator EASE = new PathInterpolator(.18f, .8f, .23f, 1f);
-    // Closed-form response of a damped spring, normalised for Android's animator clock.
-    private static final TimeInterpolator SPRING = t -> t >= 1f ? 1f :
-            (float) (1 - Math.exp(-8 * t) * (Math.cos(6 * t) + 4.0 / 3 * Math.sin(6 * t)));
-
     boolean reducedEffects() {
         return lowRam || getSystemService(PowerManager.class).isPowerSaveMode();
     }
@@ -68,6 +66,7 @@ abstract class Ui extends Activity {
                                     | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                                     | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         root = new FrameLayout(this);
+        root.setBackgroundColor(INK);
         scene = new FrameLayout(this);
         hud = new FrameLayout(this);
         shell = new LinearLayout(this) {
@@ -180,18 +179,74 @@ abstract class Ui extends Activity {
         GradientDrawable mask = new GradientDrawable();
         mask.setColor(Color.WHITE);
         mask.setCornerRadius(dp(24));
-        v.setForeground(new RippleDrawable(ColorStateList.valueOf(0x28ffffff), null, mask));
+        v.setForeground(new RippleDrawable(ColorStateList.valueOf(0x16ffffff), null, mask));
         if (!lowRam && motion()) {
             StateListAnimator press = new StateListAnimator();
             press.addState(new int[]{android.R.attr.state_pressed, android.R.attr.state_enabled},
-                    pressScale(.972f, 100, EASE));
-            press.addState(new int[0], pressScale(1f, 210, SPRING));
+                    pressScale(.972f, PRESS_MS, EASE));
+            press.addState(new int[0], pressScale(1f, RELEASE_MS, EASE));
             v.setStateListAnimator(press);
         }
+        // Preserve the drawn size of small icon controls; enlarge only the hit area.
+        v.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> expandTouch(view));
         v.setOnClickListener(clicked -> {
             feedback(clicked, false);
             action.run();
         });
+    }
+
+    private void expandTouch(View child) {
+        if (!(child.getParent() instanceof ViewGroup)) return;
+        ViewGroup parent = (ViewGroup) child.getParent();
+        int min = dp(48);
+        HitTargets group = (HitTargets) parent.getTag(R.id.luma_hit_targets);
+        if (child.getWidth() >= min && child.getHeight() >= min) {
+            if (group != null) group.targets.remove(child);
+            return;
+        }
+        if (group == null) {
+            group = new HitTargets(parent);
+            parent.setTag(R.id.luma_hit_targets, group);
+            parent.setTouchDelegate(group);
+        }
+        Rect hit = new Rect();
+        child.getHitRect(hit);
+        hit.inset(-Math.max(0, (min - hit.width() + 1) / 2),
+                -Math.max(0, (min - hit.height() + 1) / 2));
+        if (hit.intersect(0, 0, parent.getWidth(), parent.getHeight()))
+            group.targets.put(child, new TouchDelegate(hit, child));
+    }
+
+    /** Multiple small controls may share one parent. Forward one whole gesture only. */
+    private static final class HitTargets extends TouchDelegate {
+        final Map<View, TouchDelegate> targets = new LinkedHashMap<>();
+        private TouchDelegate active;
+
+        HitTargets(View parent) { super(new Rect(), parent); }
+
+        @Override public boolean onTouchEvent(MotionEvent event) {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                active = null;
+                for (Map.Entry<View, TouchDelegate> item : targets.entrySet()) {
+                    if (!item.getKey().isShown() || !item.getKey().isEnabled()) continue;
+                    MotionEvent copy = MotionEvent.obtain(event);
+                    boolean handled;
+                    try { handled = item.getValue().onTouchEvent(copy); }
+                    finally { copy.recycle(); }
+                    if (handled) { active = item.getValue(); return true; }
+                }
+                return false;
+            }
+            if (active == null) return false;
+            MotionEvent copy = MotionEvent.obtain(event);
+            try { return active.onTouchEvent(copy); }
+            finally {
+                copy.recycle();
+                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)
+                    active = null;
+            }
+        }
     }
 
     TextView txt(String value, float size, int color, boolean bold) {
@@ -243,7 +298,7 @@ abstract class Ui extends Activity {
         panel(b, 30, style);
         if (tap != null) press(b, tap);
         b.setContentDescription(title);
-        int color = style == ACTION ? INK : WHITE;
+        int color = style == DANGER ? ERROR : WHITE;
         if (res != 0) {
             b.addView(icon(res, color), lp(21, 21));
             space(b, 9);
@@ -259,7 +314,7 @@ abstract class Ui extends Activity {
         e.setTextSize(16);
         e.setTypeface(Typeface.DEFAULT);
         e.setHint(hint);
-        e.setHintTextColor(0xffa1a1a1);
+        e.setHintTextColor(MUTED);
         e.setTextColor(WHITE);
         e.setSingleLine(lines == 1);
         e.setInputType(type);
@@ -360,8 +415,8 @@ abstract class Ui extends Activity {
             }
             if (animate && selected >= 0 && isLaidOut() && motion()) {
                 animator = ValueAnimator.ofFloat(position, to);
-                animator.setDuration(285);
-                animator.setInterpolator(SPRING);
+                animator.setDuration(TAB_MS);
+                animator.setInterpolator(EASE);
                 animator.addUpdateListener(a -> {
                     position = (float) a.getAnimatedValue();
                     invalidate();
@@ -458,8 +513,6 @@ abstract class Ui extends Activity {
         Window w = dialog.getWindow();
         w.setBackgroundDrawable(new Glass(density, 28, PANEL));
         w.setDimAmount(.62f);
-        if (Build.VERSION.SDK_INT >= 31 && !reducedEffects()
-                && getWindowManager().isCrossWindowBlurEnabled()) w.setBackgroundBlurRadius(dp(14));
         w.setWindowAnimations(motion() ? R.style.GlassWindow : 0);
         dialog.setCanceledOnTouchOutside(true);
         dialog.show();
@@ -496,7 +549,7 @@ abstract class Ui extends Activity {
     }
 
     void caption(LinearLayout box, String title) {
-        TextView t = txt(title, 14, 0xffdedede, true);
+        TextView t = txt(title, 14, MUTED, true);
         t.setPadding(dp(3), dp(8), 0, dp(9));
         box.addView(t, lp(ALL, AUTO));
     }

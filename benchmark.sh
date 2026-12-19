@@ -5,6 +5,7 @@ base="$(cd "${1:?Pass original LumaQR directory}" && pwd)"
 cd "$(dirname "$0")"
 j=app/src/main/java/app/luma/qr
 lib=app/libs/core-3.5.3.jar
+python3 restore-zxing.py
 dest=build/bench
 mkdir -p "$dest"/{before,after}
 javac -encoding UTF-8 -cp "$lib" -d "$dest/before" "$base/$j/Codes.java" tests/bench/{Original,FrameBenchmark}.java

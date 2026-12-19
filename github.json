@@ -1,0 +1,12 @@
+{
+  "description": "Сканер и генератор QR-кодов для Android с локальной историей.",
+  "topics": [
+    "android",
+    "qr-code",
+    "qr-scanner",
+    "qr-generator",
+    "camera2",
+    "zxing",
+    "offline"
+  ]
+}

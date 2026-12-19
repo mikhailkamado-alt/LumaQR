@@ -11,8 +11,8 @@ android {
         manifestPlaceholders = [lumaLabel: alongside ? 'Luma QR Black' : 'Luma QR']
         minSdk 26
         targetSdk 35
-        versionCode 2
-        versionName "1.1"
+        versionCode 3
+        versionName "1.2"
     }
     buildTypes {
         release {
@@ -27,4 +27,10 @@ android {
         targetCompatibility JavaVersion.VERSION_1_8
     }
 }
-dependencies { implementation files('libs/core-3.5.3.jar') }
+dependencies {
+    if (file('libs/core-3.5.3.jar').isFile()) {
+        implementation files('libs/core-3.5.3.jar')
+    } else {
+        implementation 'com.google.zxing:core:3.5.3'
+    }
+}

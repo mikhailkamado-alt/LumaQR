@@ -12,6 +12,7 @@ case "${1:-}" in
     *) echo "Usage: ./build-apk.sh [--alongside]" >&2; exit 1 ;;
 esac
 lib=app/libs/core-3.5.3.jar
+python3 restore-zxing.py
 if [[ ! -f "$boot" || ! -x "$bt/aapt2" || ! -f "$bt/lib/d8.jar" ]]; then
     echo "Set ANDROID_HOME to SDK with platforms;android-35 and build-tools;35.0.0" >&2
     exit 1
@@ -47,22 +48,11 @@ with zipfile.ZipFile(base/'unsigned.apk', 'a', compression=zipfile.ZIP_STORED) a
 PY
 "$bt/zipalign" -f 4 "$out/unsigned.apk" "$out/aligned.apk"
 if [[ -z "${LUMA_KEYSTORE:-}" ]]; then
-    umask 077
-    dir="${XDG_DATA_HOME:-$HOME/.local/share}/luma-qr"
-    mkdir -p "$dir"
-    LUMA_KEYSTORE="$dir/test.p12"
-    if [[ ! -e "$LUMA_KEYSTORE" ]]; then
-        python3 -c 'import secrets; print(secrets.token_hex(24))' > "$dir/test.pass"
-        export LUMA_PASSWORD="$(cat "$dir/test.pass")"
-        keytool -genkeypair -alias luma -keyalg RSA -keysize 3072 -validity 10000 \
-            -dname "CN=Luma QR Local Build" -keystore "$LUMA_KEYSTORE" \
-            -storepass:env LUMA_PASSWORD -keypass:env LUMA_PASSWORD
-    fi
-    export LUMA_PASSWORD="$(cat "$dir/test.pass")"
-    echo "Using a local test key in $dir. Back it up for future updates."
-else
-    : "${LUMA_PASSWORD:?Set LUMA_PASSWORD for the provided LUMA_KEYSTORE}"
+    echo "Unsigned APK: $out/aligned.apk"
+    exit 0
 fi
+: "${LUMA_PASSWORD:?Set LUMA_PASSWORD for the provided LUMA_KEYSTORE}"
+
 "$bt/apksigner" sign --ks "$LUMA_KEYSTORE" --ks-key-alias "${LUMA_ALIAS:-luma}" --ks-pass env:LUMA_PASSWORD \
     --key-pass env:LUMA_PASSWORD --v1-signing-enabled false --v4-signing-enabled false \
     --out "$out/LumaQR.apk" "$out/aligned.apk"

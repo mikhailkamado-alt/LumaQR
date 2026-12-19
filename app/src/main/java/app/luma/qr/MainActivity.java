@@ -63,6 +63,7 @@ public final class MainActivity extends Ui {
         super.onCreate(state);
         initUi();
         prefs = getSharedPreferences("private", MODE_PRIVATE);
+        haptics = prefs.getBoolean("vibrate", true);
         log = new LogBook(prefs, () -> {
             if (destroyed || isFinishing()) return;
             haptics = prefs.getBoolean("vibrate", true);
@@ -363,12 +364,7 @@ public final class MainActivity extends Ui {
         }
         LinearLayout header = row();
         pad(header, 20, 0);
-        ImageView brand = icon(R.drawable.icon_front, 0);
-        brand.setScaleType(ImageView.ScaleType.MATRIX);
-        Matrix brandScale = new Matrix();
-        brandScale.setScale(0.55f, 0.55f);
-        brandScale.postTranslate(-dp(13), -dp(13));
-        brand.setImageMatrix(brandScale);
+        ImageView brand = icon(R.drawable.icon_brand, 0);
         header.addView(brand, lp(34, 34));
         space(header, 9);
         TextView word = txt("Luma", 26, WHITE, true);
@@ -467,9 +463,9 @@ public final class MainActivity extends Ui {
             Optics.Vignette shade = new Optics.Vignette(this, finder);
             scene.addView(shade, frame(ALL, ALL));
             finder.addOnLayoutChangeListener((v, a, b, c, d, e, f, g, h) -> shade.postInvalidate());
-            TextView hint = center("Наведите камеру на QR-код", 17, WHITE, true);
+            TextView hint = center("Наведите камеру на QR-код", 17, WHITE, false);
             fit(hint, 12, 17);
-            hint.setShadowLayer(dp(5), 0, 1, Color.BLACK);
+            
             actions.addView(hint, lp(ALL, 26));
             space(actions, 19);
             LinearLayout controls = row();
@@ -501,8 +497,9 @@ public final class MainActivity extends Ui {
                         }
                         torch = !torch;
                         lens.options(torch, zoom);
-                        panel(flash, 30, torch ? ACTION : PILL);
-                        flash.setColorFilter(torch ? INK : WHITE);
+                        panel(flash, 30, torch ? ACTIVE : PILL);
+                        flash.setColorFilter(WHITE);
+                        flash.setSelected(torch);
                         flash.setContentDescription(
                                 torch ? "Выключить фонарик" : "Включить фонарик");
                     });
@@ -535,7 +532,10 @@ public final class MainActivity extends Ui {
                 }
 
                 public void found(String s) {
-                    if (screen == SCAN && resumed && !processing && !picking) received(s, false);
+                    if (screen == SCAN && resumed && !processing && !picking) {
+                        finder.recognized();
+                        received(s, false);
+                    }
                 }
 
                 public void error(String msg) {
@@ -856,6 +856,7 @@ public final class MainActivity extends Ui {
         ImageView mark = icon(symbol(info.kind), WHITE);
         topRow.addView(mark, lp(21, 21));
         if (success && motion()) {
+            mark.setColorFilter(SUCCESS);
             mark.setImageResource(R.drawable.ic_tick);
             mark.setScaleX(.55f);
             mark.setScaleY(.55f);
@@ -864,6 +865,7 @@ public final class MainActivity extends Ui {
                     .withEndAction(() -> mark.animate().alpha(0).setDuration(150)
                             .withEndAction(() -> {
                                 mark.setImageResource(symbol(info.kind));
+                                mark.setColorFilter(WHITE);
                                 mark.animate().alpha(1).setDuration(150).start();
                             }).start()).start();
         }
@@ -1323,7 +1325,8 @@ public final class MainActivity extends Ui {
             LinearLayout lines = column();
             title.setMaxLines(1);
             title.setEllipsize(TextUtils.TruncateAt.END);
-            lines.addView(title, lp(ALL, 23));
+            title.setMinHeight(dp(23));
+            lines.addView(title, lp(ALL, AUTO));
             space(lines, 4);
             fit(meta, 9, 12);
             lines.addView(meta, lp(ALL, 18));
@@ -1388,11 +1391,11 @@ public final class MainActivity extends Ui {
         sw.setThumbTintList(
                 new android.content.res.ColorStateList(
                         new int[][] {{android.R.attr.state_checked}, {}},
-                        new int[] {WHITE, 0xffadadad}));
+                        new int[] {WHITE, INACTIVE}));
         sw.setTrackTintList(
                 new android.content.res.ColorStateList(
                         new int[][] {{android.R.attr.state_checked}, {}},
-                        new int[] {0xff818181, 0xff404040}));
+                        new int[] {0xff606060, SELECTED}));
         sw.setOnCheckedChangeListener((btn, on) -> {
             if ("vibrate".equals(key)) haptics = on;
             prefs.edit().putBoolean(key, on).apply();
@@ -1404,7 +1407,7 @@ public final class MainActivity extends Ui {
 
     void separator(LinearLayout card) {
         View line = new View(this);
-        line.setBackgroundColor(0x24ffffff);
+        line.setBackgroundColor(DIVIDER);
         LinearLayout.LayoutParams p = lp(ALL, 1);
         p.setMargins(dp(15), 0, dp(15), 0);
         card.addView(line, p);
@@ -1460,7 +1463,7 @@ public final class MainActivity extends Ui {
         note.addView(privacy, lp(ALL, AUTO));
         box.addView(note, lp(ALL, AUTO));
         space(box, 20);
-        TextView version = center("Luma QR 1.1   ·   ZXing 3.5.3   ·   Лицензия", 13, MUTED, false);
+        TextView version = center("Luma QR 1.2   ·   ZXing 3.5.3   ·   Лицензия", 13, MUTED, false);
         press(version, this::license);
         box.addView(version, lp(ALL, 48));
     }

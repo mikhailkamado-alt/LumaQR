@@ -10,16 +10,20 @@ import android.view.View;
 /** Monochrome materials. No captured background bitmaps or frame-by-frame shaders. */
 final class Optics {
     static final int PANEL = 0, PILL = 1, ACTION = 2, ACTIVE = 3, FIELD = 4, DANGER = 5;
-    static final int WHITE = Color.WHITE, MUTED = 0xffb5b5b5, INK = 0xff101010;
+    static final int WHITE = 0xfff5f5f5, MUTED = 0xffa0a0a0, INK = Color.BLACK;
+    static final int SURFACE = 0xff0d0d0d, GLASS = 0xff141414, SELECTED = 0xff202020;
+    static final int INACTIVE = 0xff707070, SUCCESS = 0xff92d3a7, ERROR = 0xffd69b9b;
+    static final int DIVIDER = 0x16ffffff;
+    static final int PRESS_MS = 100, RELEASE_MS = 155, TAB_MS = 220;
 
     static final class Glass extends Drawable {
         private static final int[][] FILLS = {
-            {0xe52b2b2b, 0xee181818, 0xec111111, 0xe91c1c1c},
-            {0xd3393939, 0xe4232323, 0xe1191919, 0xd8272727},
-            {0xffffffff, 0xfff4f4f4, 0xffdedede, 0xffededed},
-            {0xee555555, 0xf23a3a3a, 0xea303030, 0xe7404040},
-            {0xd8090909, 0xda0e0e0e, 0xda111111, 0xd91b1b1b},
-            {0xeb2e2e2e, 0xe81d1d1d, 0xe8111111, 0xe7222222}
+            {0xff171717, SURFACE, 0xff090909, 0xff0c0c0c},
+            {0xee202020, 0xee141414, 0xf0090909, 0xf00d0d0d},
+            {0xff303030, SELECTED, 0xff141414, 0xff181818},
+            {0xff252525, SELECTED, 0xff151515, 0xff181818},
+            {0xff101010, 0xff0c0c0c, 0xff0d0d0d, 0xff101010},
+            {0xff201919, 0xff171212, 0xff100d0d, 0xff151010}
         };
         private static final float[] STOPS = {0, .23f, .8f, 1};
         private static final float[] RIM_STOPS = {0, .23f, .52f, .78f, 1};
@@ -32,7 +36,7 @@ final class Optics {
         Glass(float density, float radius, int kind) {
             this.radius = radius * density;
             this.kind = kind;
-            stroke = Math.max(1f, density * .82f);
+            stroke = Math.max(1f, density * .65f);
         }
 
         @Override protected void onBoundsChange(Rect b) {
@@ -44,10 +48,10 @@ final class Optics {
             rect.inset(stroke / 2f, stroke / 2f);
             tint = new LinearGradient(b.left, b.top, b.left + b.height() * .045f, b.bottom,
                     FILLS[kind], STOPS, CLAMP);
-            int shine = kind == ACTION ? WHITE : kind == ACTIVE ? 0xabffffff
-                    : kind == FIELD ? 0x32ffffff : kind == DANGER ? 0xaaffffff : 0x81ffffff;
+            int shine = kind == ACTION ? 0x69ffffff : kind == ACTIVE ? 0x48ffffff
+                    : kind == FIELD ? 0x25ffffff : kind == DANGER ? 0x54d69b9b : 0x50ffffff;
             rim = new LinearGradient(b.left, b.top, b.right, b.bottom,
-                    new int[] {shine, 0x30ffffff, 0x13ffffff, 0x2dffffff, 0x72ffffff},
+                    new int[] {shine, 0x24ffffff, 0x16ffffff, 0x1bffffff, 0x32ffffff},
                     RIM_STOPS, CLAMP);
         }
 
@@ -68,42 +72,18 @@ final class Optics {
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
-    /** The original QR emblem, held between two graphite glass plates. */
+    /** One static vector, matching the launcher artwork. */
     static final class Crystal extends View {
-        private final Glass back = new Glass(1.25f, 24f, PANEL);
-        private final Glass front = new Glass(1.35f, 23f, PILL);
         private final Drawable logo;
-        private final Paint reflection = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path arc = new Path();
-
         Crystal(Context c) {
             super(c);
-            back.setBounds(36, 36, 160, 160);
-            front.setBounds(31, 31, 157, 157);
-            logo = c.getDrawable(R.drawable.icon_front).mutate();
-            logo.setBounds(15, 15, 173, 173);
-            arc.moveTo(34, 86);
-            arc.lineTo(34, 62);
-            arc.quadTo(34, 34, 62, 34);
-            arc.lineTo(125, 34);
-            arc.quadTo(145, 34, 151, 51);
-            arc.cubicTo(110, 53, 89, 92, 34, 86);
-            reflection.setShader(new LinearGradient(36, 35, 115, 91, 0x39ffffff, 0x00ffffff, CLAMP));
+            logo = c.getDrawable(R.drawable.icon_plate).mutate();
         }
-
-        @Override public void onDraw(Canvas c) {
-            float scale = Math.min(getWidth(), getHeight()) / 192f;
-            int save = c.save();
-            c.translate(getWidth() / 2f - 96 * scale, getHeight() / 2f - 96 * scale);
-            c.scale(scale, scale);
-            c.rotate(10, 98, 98);
-            back.draw(c);
-            c.rotate(-18, 98, 98);
-            front.draw(c);
-            c.drawPath(arc, reflection);
-            logo.draw(c);
-            c.restoreToCount(save);
+        @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+            int side = Math.min(w, h);
+            logo.setBounds((w-side)/2, (h-side)/2, (w+side)/2, (h+side)/2);
         }
+        @Override public void onDraw(Canvas c) { logo.draw(c); }
     }
 
     static final class Finder extends View {
@@ -113,6 +93,9 @@ final class Optics {
         private final boolean live;
         private final RectF bounds = new RectF();
         private Shader border;
+        private boolean recognized;
+
+        void recognized() { recognized = true; invalidate(); }
         private float radius;
 
         Finder(Context c, boolean active) {
@@ -132,7 +115,7 @@ final class Optics {
             corner.arcTo(a, a, a + 2 * radius, a + 2 * radius, 180, 90, false);
             corner.lineTo(a + length, a);
             if (w > 0) border = new LinearGradient(a, a, a + length, a + length,
-                    WHITE, 0xffb6b6b6, CLAMP);
+                    WHITE, 0xffdedede, CLAMP);
         }
 
         @Override public void onDraw(Canvas c) {
@@ -143,19 +126,19 @@ final class Optics {
                 c.drawRoundRect(bounds, radius, radius, p);
             }
             p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(d);
-            p.setColor(0x42ffffff);
+            p.setStrokeWidth(.65f * d);
+            p.setColor(recognized ? SUCCESS : 0x38ffffff);
             c.drawRoundRect(bounds, radius, radius, p);
             int save = c.save();
             for (int k = 0; k < 4; k++) {
                 if (live) {
-                    p.setStrokeWidth(5.5f * d);
-                    p.setColor(0x73000000);
+                    p.setStrokeWidth(2.8f * d);
+                    p.setColor(0x55000000);
                     c.drawPath(corner, p);
                 }
-                p.setStrokeWidth(3.2f * d);
-                p.setColor(WHITE);
-                p.setShader(border);
+                p.setStrokeWidth(1.7f * d);
+                p.setColor(recognized ? SUCCESS : WHITE);
+                p.setShader(recognized ? null : border);
                 c.drawPath(corner, p);
                 p.setShader(null);
                 c.rotate(90, getWidth() / 2f, getHeight() / 2f);
@@ -177,8 +160,8 @@ final class Optics {
 
         @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
             p.setShader(new LinearGradient(0, 0, 0, Math.max(h, 1),
-                    new int[] {0xf0000000, 0x8c000000, 0x8a000000, 0xd9000000, Color.BLACK},
-                    new float[] {0, .31f, .54f, .78f, 1}, CLAMP));
+                    new int[] {Color.BLACK, Color.BLACK, 0x8c000000, 0x85000000, Color.BLACK, Color.BLACK},
+                    new float[] {0, .10f, .31f, .54f, .82f, 1}, CLAMP));
         }
 
         @Override public void onDraw(Canvas c) {
