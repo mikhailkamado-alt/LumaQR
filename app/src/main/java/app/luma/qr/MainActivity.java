@@ -1465,7 +1465,7 @@ public final class MainActivity extends Ui {
         note.addView(privacy, lp(ALL, AUTO));
         box.addView(note, lp(ALL, AUTO));
         space(box, 20);
-        TextView version = center("LumaQR 1.3   ·   ZXing 3.5.3   ·   Лицензия", 13, MUTED, false);
+        TextView version = center("LumaQR 1.3.1   ·   ZXing 3.5.3   ·   Лицензия", 13, MUTED, false);
         press(version, this::license);
         box.addView(version, lp(ALL, 48));
     }

@@ -58,14 +58,7 @@ final class Optics {
             finder(139, 61);
             finder(177, 61);
             finder(139, 99);
-            // The asymmetrical bottom-right QR modules mirror the launcher symbol.
-            glyph.moveTo(171, 96);
-            glyph.lineTo(188, 96); glyph.lineTo(188, 107);
-            glyph.lineTo(195, 107); glyph.lineTo(195, 94);
-            glyph.lineTo(205, 94); glyph.lineTo(205, 115);
-            glyph.lineTo(191, 115); glyph.lineTo(191, 125);
-            glyph.lineTo(179, 125); glyph.lineTo(179, 109);
-            glyph.lineTo(171, 109); glyph.close();
+            finder(177, 99);
         }
 
         private void finder(float x, float y) {

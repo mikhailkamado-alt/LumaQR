@@ -36,7 +36,7 @@ print(next(line for line in sig.splitlines() if "certificate SHA-256 digest" in 
 execute("zipalign", "-c", "4", apk)
 badge = execute("aapt2", "dump", "badging", apk)
 xml = execute("aapt2", "dump", "xmltree", "--file", "AndroidManifest.xml", apk)
-check("name='" + package + "' versionCode='5' versionName='1.3'" in badge, "package, version")
+check("name='" + package + "' versionCode='6' versionName='1.3.1'" in badge, "package, version")
 check("application-label:'" + ("LumaQR Black" if args.alongside else "LumaQR") + "'" in badge, "app label")
 check("minSdkVersion:'26'" in badge and "targetSdkVersion:'35'" in badge, "SDK 26–35")
 check(re.findall(r"^uses-permission: name='([^']+)'", badge, re.M)
@@ -74,7 +74,7 @@ check(all(code[-6:-4] == code[-4:-2] == code[-2:] or code[-6:].lower() in status
           for code in rgb), "LumaText graphite/silver and scan status colors")
 check("setBackgroundBlurRadius" not in source, "no cross-window blur")
 check("Backdrop" not in source and "postInvalidateDelayed" not in source, "no wallpaper or frame timer")
-drawables = {f.stem for f in (src / "res/drawable").glob("*.xml")}
+drawables = {f.stem for directory in (src / "res").glob("drawable*") for f in directory.iterdir() if f.is_file()}
 refs = set(re.findall(r"(?:R\.drawable\.|@drawable/)([a-z0-9_]+)", source))
 check(drawables == refs, "no unused or missing drawable resources")
 
@@ -86,3 +86,7 @@ with zipfile.ZipFile(apk) as archive:
         check("res/drawable/" + resource + ".xml" in archive.namelist(), resource)
 check("@drawable/icon_front" in (src / "res/values-v31/styles.xml").read_text(),
       "Android 12+ launch logo")
+
+with zipfile.ZipFile(apk) as archive:
+    for resource in ["lumaqr_silver_icon", "lumaqr_silver_brand"]:
+        check(any(n.endswith("/"+resource+".webp") for n in archive.namelist()), resource)

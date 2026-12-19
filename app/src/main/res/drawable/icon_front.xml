@@ -1,6 +1,1 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#62656D" android:pathData="M27,41 Q26,35 32,34 L59,29 Q65,28 66,34 L72,69 Q73,75 67,76 L40,81 Q34,82 33,76 Z"/>
-    <path android:fillColor="#141517" android:pathData="M36,35 Q36,28 43,28 H70 Q77,28 77,35 V71 Q77,78 70,78 H43 Q36,78 36,71 Z"/>
-    <path android:fillColor="#FAFAFA" android:pathData="M38,35 Q38,29 44,29 H70 Q76,29 76,35 V70 Q76,76 70,76 H44 Q38,76 38,70 Z"/>
-    <path android:fillColor="#111214" android:fillType="evenOdd" android:pathData="M44,40 Q44,39 45,39 H53 Q54,39 54,40 V48 Q54,49 53,49 H45 Q44,49 44,48 Z M47,42 H51 V46 H47 Z M48,43 H50 V45 H48 Z M60,40 Q60,39 61,39 H69 Q70,39 70,40 V48 Q70,49 69,49 H61 Q60,49 60,48 Z M63,42 H67 V46 H63 Z M64,43 H66 V45 H64 Z M44,56 Q44,55 45,55 H53 Q54,55 54,56 V64 Q54,65 53,65 H45 Q44,65 44,64 Z M47,58 H51 V62 H47 Z M48,59 H50 V61 H48 Z M55,53 H63 V58 H67 V52 H71 V62 H64 V67 H59 V59 H55 Z"/>
-</vector>
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android" android:src="@drawable/lumaqr_silver_icon" android:gravity="fill" android:filter="true" android:antialias="true"/>
