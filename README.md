@@ -1,59 +1,58 @@
-<p align="center"><img src="docs/assets/icon.png" width="112" alt="LumaQR icon"></p>
+<p align="center"><img src="docs/assets/icon.png" width="112" alt="Иконка LumaQR"></p>
 <h1 align="center">LumaQR</h1>
-<p align="center">QR code scanner and generator · Luma Glass · Android</p>
-<p align="center"><a href="https://github.com/mikhailkamado-alt/LumaQR/releases/tag/v1.3.2">Download APK · v1.3.2</a> · <a href="https://github.com/mikhailkamado-alt/LumaQR/releases">All releases</a></p>
+<p align="center">Сканер и генератор QR-кодов · Luma Glass · Android</p>
+<p align="center"><a href="https://github.com/mikhailkamado-alt/LumaQR/releases/tag/v1.3.2">Скачать APK · v1.3.2</a> · <a href="https://github.com/mikhailkamado-alt/LumaQR/releases">Все версии</a></p>
 
-<p align="center"><a href="docs/images/LumaQR.jpg"><img src="docs/images/LumaQR.jpg" width="420" alt="LumaQR — QR scanner"></a></p>
+<p align="center"><a href="docs/images/LumaQR.jpg"><img src="docs/images/LumaQR.jpg" width="420" alt="Главный экран LumaQR"></a></p>
 
-## Features
+## Возможности
 
-- Scan QR codes
-- Generate QR codes
-- Access scan history
+- Сканирование QR-кодов камерой
+- Создание QR-кодов
+- История сканирования
 
 <details>
-<summary>Archived screenshots · v1.1</summary>
+<summary>Архивные скриншоты · v1.1</summary>
 
-Archived screenshots in Russian. The current interface may differ.
+Архивные скриншоты in Russian. The current interface may differ.
 
 <p align="center">
-  <a href="docs/images/screens/qr11-home.webp"><img src="docs/images/screens/qr11-home.webp" width="240" alt="LumaQR home"></a>
-  <a href="docs/images/screens/qr11-create.webp"><img src="docs/images/screens/qr11-create.webp" width="240" alt="LumaQR create"></a>
-  <a href="docs/images/screens/qr11-result.webp"><img src="docs/images/screens/qr11-result.webp" width="240" alt="LumaQR result"></a>
+  <a href="docs/images/screens/qr11-home.webp"><img src="docs/images/screens/qr11-home.webp" width="240" alt="Сканер в LumaQR"></a>
+  <a href="docs/images/screens/qr11-create.webp"><img src="docs/images/screens/qr11-create.webp" width="240" alt="Создание QR-кода в LumaQR"></a>
+  <a href="docs/images/screens/qr11-result.webp"><img src="docs/images/screens/qr11-result.webp" width="240" alt="Результат сканирования в LumaQR"></a>
 </p>
 
 </details>
 
-## Design
+## Оформление
 
-AMOLED black, minimal controls and the Luma Glass visual style.
+Чёрный AMOLED-фон, минималистичный интерфейс и фирменный стиль Luma Glass.
 
-## Installation
+## Установка
 
-Download the APK from Releases and open it on your Android device. Only allow installation from a trusted source. Check the [SHA-256 hashes](SHA256SUMS), [signing certificates](SIGNING.md) and [update compatibility](COMPATIBILITY.md) before installing.
+Скачайте APK из раздела релизов и откройте его на Android. Разрешайте установку только из доверенных источников.
 
-## Build from source
+В ранних версиях использовались разные сертификаты подписи. При переходе между группами подписей может потребоваться удаление старой версии. Перед этим сохраните данные.
 
-Open the project in Android Studio with the appropriate Android SDK and JDK, or run `./gradlew assembleDebug` from the project root.
-
-See [original project documentation](docs/README-original.md).
-
-## Version history
-
-Historical source snapshots are available through Git tags. See [Releases](https://github.com/mikhailkamado-alt/LumaQR/releases) for archived APKs.
-
-## Luma collection
-
-- [LumaQR](https://github.com/mikhailkamado-alt/LumaQR)
-- [LumaText](https://github.com/mikhailkamado-alt/LumaText)
-- [LumaDeadlines](https://github.com/mikhailkamado-alt/LumaDeadlines)
-- [Luma2FA](https://github.com/mikhailkamado-alt/Luma2FA)
-
-
-## Проверка APK и совместимость
+Подписи архивных APK проверены с помощью `apksigner`. Суммы SHA-256 в GitHub Releases совпадают с локальными копиями. Работа на устройствах отдельно не проверялась.
 
 - [Контрольные суммы SHA-256](SHA256SUMS)
 - [Цифровые подписи APK](SIGNING.md)
 - [Совместимость обновлений](COMPATIBILITY.md)
 
-**Важно:** в истории приложения менялись сертификаты подписи. Перед обновлением ознакомьтесь с условиями совместимости.
+## Сборка из исходного кода
+
+Откройте проект в Android Studio с подходящими Android SDK и JDK. Для отладочной сборки выполните `./gradlew assembleDebug` в корне проекта.
+
+[Исходная документация проекта](docs/README-original.md)
+
+## История версий
+
+Исходники исторических версий доступны по тегам Git, а APK — в [разделе релизов](https://github.com/mikhailkamado-alt/LumaQR/releases).
+
+## Коллекция Luma
+
+- [LumaQR](https://github.com/mikhailkamado-alt/LumaQR)
+- [LumaText](https://github.com/mikhailkamado-alt/LumaText)
+- [LumaDeadlines](https://github.com/mikhailkamado-alt/LumaDeadlines)
+- [Luma2FA](https://github.com/mikhailkamado-alt/Luma2FA)
