@@ -1,0 +1,29 @@
+app.luma.qr 191629 9365cb0281a8f23f349c114ab76e12c157ceb302dce64d437e2f09c3f27a7f99
+OK signature v2/v3
+Signer #1 certificate SHA-256 digest: b73acb3165ed2a4fddb1fcc0241933ccda1a4b4e3d9c2ac181d38e00d3a9168e
+OK package, version
+OK app label
+OK SDK 26–35
+OK CAMERA only
+OK launcher and provider authority
+OK no declared services, receivers or debuggable flag, private provider
+OK archive CRC
+OK uncompressed DEX and resources.arsc
+OK Apache-2.0.txt
+OK NOTICE.txt
+OK packaged DEX matches the R8 output
+OK MainActivity entry point
+OK PngProvider entry point
+OK onCreate
+OK onResume
+OK onPause
+OK onDestroy
+OK onActivityResult
+OK onRequestPermissionsResult
+OK onImageAvailable
+OK openFile
+OK onSurfaceTextureUpdated
+OK monochrome UI with explicitly allowed status colors
+OK no cross-window blur
+OK no wallpaper or frame timer
+OK no unused or missing drawable resources

@@ -369,7 +369,7 @@ public final class MainActivity extends Ui {
         space(header, 9);
         TextView word = txt("Luma", 26, WHITE, true);
         word.setLetterSpacing(-.04f);
-        TextView suffix = txt(" QR", 26, WHITE, false);
+        TextView suffix = txt("QR", 26, WHITE, false);
         suffix.setLetterSpacing(-.035f);
         header.addView(word, lp(AUTO, 42));
         header.addView(suffix, flex(42));
@@ -1058,7 +1058,7 @@ public final class MainActivity extends Ui {
     }
 
     void copy(String s, boolean sensitive) {
-        ClipData clip = ClipData.newPlainText("Luma QR", s);
+        ClipData clip = ClipData.newPlainText("LumaQR", s);
         if (sensitive) {
             PersistableBundle extras = new PersistableBundle();
             extras.putBoolean("android.content.extra.IS_SENSITIVE", true);
@@ -1463,7 +1463,7 @@ public final class MainActivity extends Ui {
         note.addView(privacy, lp(ALL, AUTO));
         box.addView(note, lp(ALL, AUTO));
         space(box, 20);
-        TextView version = center("Luma QR 1.2   ·   ZXing 3.5.3   ·   Лицензия", 13, MUTED, false);
+        TextView version = center("LumaQR 1.2.1   ·   ZXing 3.5.3   ·   Лицензия", 13, MUTED, false);
         press(version, this::license);
         box.addView(version, lp(ALL, 48));
     }

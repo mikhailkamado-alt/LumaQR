@@ -7,8 +7,8 @@ bt="$sdk/build-tools/35.0.0"
 boot="$sdk/platforms/android-35/android.jar"
 src=app/src/main
 case "${1:-}" in
-    "") out=build/local; id=app.luma.qr; label="Luma QR" ;;
-    --alongside) out=build/alongside; id=app.luma.qr.glass; label="Luma QR Black" ;;
+    "") out=build/local; id=app.luma.qr; label="LumaQR" ;;
+    --alongside) out=build/alongside; id=app.luma.qr.glass; label="LumaQR Black" ;;
     *) echo "Usage: ./build-apk.sh [--alongside]" >&2; exit 1 ;;
 esac
 lib=app/libs/core-3.5.3.jar

@@ -8,11 +8,11 @@ android {
     buildToolsVersion '35.0.0'
     defaultConfig {
         applicationId = alongside ? 'app.luma.qr.glass' : 'app.luma.qr'
-        manifestPlaceholders = [lumaLabel: alongside ? 'Luma QR Black' : 'Luma QR']
+        manifestPlaceholders = [lumaLabel: alongside ? 'LumaQR Black' : 'LumaQR']
         minSdk 26
         targetSdk 35
-        versionCode 3
-        versionName "1.2"
+        versionCode 4
+        versionName "1.2.1"
     }
     buildTypes {
         release {
