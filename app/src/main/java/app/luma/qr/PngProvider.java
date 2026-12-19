@@ -10,7 +10,9 @@ import java.io.*;
 
 /** Shares just the selected PNG with a temporary read grant. */
 public final class PngProvider extends ContentProvider {
-    static final String AUTHORITY = "app.luma.qr.images";
+    static String authority(Context context) {
+        return context.getPackageName() + ".images";
+    }
 
     public boolean onCreate() {
         return true;
@@ -18,7 +20,7 @@ public final class PngProvider extends ContentProvider {
 
     private File path(Uri uri) {
         String name = uri.getLastPathSegment();
-        if (!AUTHORITY.equals(uri.getAuthority())
+        if (!authority(getContext()).equals(uri.getAuthority())
                 || uri.getPathSegments().size() != 1
                 || name == null
                 || !name.matches("Luma-[a-f0-9-]{36}\\.png")) throw new IllegalArgumentException();

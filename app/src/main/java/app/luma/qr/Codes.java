@@ -10,7 +10,9 @@ import com.google.zxing.qrcode.QRCodeWriter;
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 
 import java.net.URI;
+import java.util.Collections;
 import java.util.EnumMap;
+import java.util.regex.Pattern;
 import java.util.Locale;
 import java.util.Map;
 
@@ -21,10 +23,18 @@ final class Codes {
         "Текст", "Ссылка", "Сеть Wi-Fi", "Телефон", "Почта", "Координаты", "Сообщение"
     };
 
+    private static final Pattern SPACES = Pattern.compile("[\\s\\p{Cntrl}]+");
+    private static final Pattern INVISIBLE = Pattern.compile("[\\p{Cc}\\p{Cf}]");
+    private static final Pattern COORDS = Pattern.compile("geo:[+-]?\\d+(\\.\\d+)?,[+-]?\\d+(\\.\\d+)?([,;?].*)?");
+    private static final Pattern NUMBER = Pattern.compile("(tel|sms|smsto):\\+?[0-9 ()-]{3,30}(:.*)?");
+    private static final Pattern EMAIL = Pattern.compile("(mailto:)?[^\\s?@:]+@[^\\s?@]+\\.[^\\s?@]+(\\?[^\\s]*)?");
+    private static final Pattern FORMATTING = Pattern.compile("[ ()-]");
+
     static final class Data {
         final String raw;
         int kind = TEXT;
         String display, target, password, ssid;
+        private String brief;
 
         Data(String s) {
             raw = s;
@@ -36,29 +46,39 @@ final class Codes {
         }
 
         String summary() {
-            return (ssid == null ? display : ssid).replaceAll("[\\s\\p{Cntrl}]+", " ").trim();
+            if (brief == null) {
+                String line = SPACES.matcher(ssid == null ? display : ssid).replaceAll(" ").trim();
+                brief = line.length() > 160 ? line.substring(0, 159) + "…" : line;
+            }
+            return brief;
         }
     }
 
+    private static String normalized(String raw) {
+        String s = raw.trim();
+        int i = 0;
+        while (i < s.length() && s.charAt(i) == '\ufeff') i++;
+        return i == 0 ? s : s.substring(i).trim();
+    }
+
     static boolean privateCode(String raw) {
-        String s = raw.trim().toUpperCase(Locale.ROOT);
-        return s.startsWith("WIFI:")
-                || s.startsWith("DPP:")
-                || s.startsWith("OTPAUTH:")
-                || s.startsWith("OTPAUTH-MIGRATION:");
+        String s = normalized(raw);
+        return s.regionMatches(true, 0, "WIFI:", 0, 5)
+                || s.regionMatches(true, 0, "DPP:", 0, 4)
+                || s.regionMatches(true, 0, "OTPAUTH:", 0, 8)
+                || s.regionMatches(true, 0, "OTPAUTH-MIGRATION:", 0, 18);
     }
 
     static Data parse(String raw) {
         Data d = new Data(raw);
-        String s = raw.trim();
+        String s = normalized(raw);
         String low = s.toLowerCase(Locale.ROOT);
         if (low.startsWith("wifi:")) {
             try {
                 Result result =
                         new Result("WIFI:" + s.substring(5), null, null, BarcodeFormat.QR_CODE);
-                ParsedResult parsed = ResultParser.parseResult(result);
-                if (parsed instanceof WifiParsedResult) {
-                    WifiParsedResult w = (WifiParsedResult) parsed;
+                WifiParsedResult w = new WifiResultParser().parse(result);
+                if (w != null) {
                     d.kind = WIFI;
                     d.ssid = w.getSsid();
                     d.password = w.getPassword();
@@ -72,28 +92,31 @@ final class Codes {
             }
             return d;
         }
-        try {
-            String url = low.startsWith("www.") ? "https://" + s : s;
-            URI u = new URI(url);
-            String scheme = u.getScheme() == null ? "" : u.getScheme().toLowerCase(Locale.ROOT);
-            if ((scheme.equals("https") || scheme.equals("http"))
-                    && u.getRawAuthority() != null
-                    && !u.getRawAuthority().contains("@")
-                    && !u.getRawAuthority().contains("%")
-                    && !u.getRawAuthority().startsWith(":")
-                    && !url.matches("(?s).*[\\p{Cc}\\p{Cf}].*")) {
-                d.kind = LINK;
-                d.target = scheme + url.substring(url.indexOf(':'));
-                d.display = s;
-            } else if (scheme.equals("geo")
-                    && low.matches("geo:[+-]?\\d+(\\.\\d+)?,[+-]?\\d+(\\.\\d+)?([,;?].*)?")) {
-                d.kind = GEO;
-                d.target = "geo:" + s.substring(4);
+        if (INVISIBLE.matcher(s).find()) return d;
+        if (low.startsWith("www.") || low.startsWith("http://")
+                || low.startsWith("https://") || low.startsWith("geo:")) {
+            try {
+                String url = low.startsWith("www.") ? "https://" + s : s;
+                URI u = new URI(url);
+                String scheme = u.getScheme() == null ? "" : u.getScheme().toLowerCase(Locale.ROOT);
+                if ((scheme.equals("https") || scheme.equals("http"))
+                        && u.getRawAuthority() != null
+                        && !u.getRawAuthority().contains("@")
+                        && !u.getRawAuthority().contains("%")
+                        && !u.getRawAuthority().startsWith(":")) {
+                    d.kind = LINK;
+                    d.target = scheme + url.substring(url.indexOf(':'));
+                    d.display = s;
+                } else if (scheme.equals("geo")
+                        && COORDS.matcher(low).matches()) {
+                    d.kind = GEO;
+                    d.target = "geo:" + s.substring(4);
+                }
+            } catch (Exception ignored) {
             }
-        } catch (Exception ignored) {
         }
         if (d.kind != TEXT) return d;
-        if (low.matches("(tel|sms|smsto):\\+?[0-9 ()-]{3,30}(:.*)?")) {
+        if (NUMBER.matcher(low).matches()) {
             String address = s.substring(s.indexOf(':') + 1);
             d.kind = low.startsWith("tel:") ? PHONE : SMS;
             if (d.kind == PHONE && address.contains(":")) {
@@ -103,8 +126,8 @@ final class Codes {
             d.display = address;
             d.target =
                     (d.kind == PHONE ? "tel:" : "smsto:")
-                            + address.split(":", 2)[0].replaceAll("[ ()-]", "");
-        } else if (low.matches("(mailto:)?[^\\s?@:]+@[^\\s?@]+\\.[^\\s?@]+(\\?[^\\s]*)?")) {
+                            + FORMATTING.matcher(address.split(":", 2)[0]).replaceAll("");
+        } else if (EMAIL.matcher(low).matches()) {
             d.kind = MAIL;
             d.display = low.startsWith("mailto:") ? s.substring(7) : s;
             d.target = "mailto:" + d.display;
@@ -138,45 +161,89 @@ final class Codes {
         return new QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, size, size, hints);
     }
 
-    private static String attempt(LuminanceSource source, boolean thorough, boolean global) {
-        try {
-            Map<DecodeHintType, Object> hints = new EnumMap<>(DecodeHintType.class);
-            if (thorough) hints.put(DecodeHintType.TRY_HARDER, Boolean.TRUE);
-            BinaryBitmap b =
-                    new BinaryBitmap(
-                            global
-                                    ? new GlobalHistogramBinarizer(source)
-                                    : new HybridBinarizer(source));
-            return new QRCodeReader().decode(b, hints).getText();
-        } catch (ReaderException | RuntimeException ignored) {
-            return null;
-        }
+    interface Ink {
+        void run(int left, int top, int right, int bottom);
     }
 
-    static String decodeImage(int[] pixels, int w, int h) {
-        LuminanceSource src = new RGBLuminanceSource(w, h, pixels);
-        String code = attempt(src, true, false);
-        if (code == null) code = attempt(src.invert(), true, false);
-        if (code == null) code = attempt(src, true, true);
-        if (code == null && Math.min(w, h) > 200) {
-            for (float coverage : new float[] {0.82f, 0.5f}) {
-                int side = (int) (Math.min(w, h) * coverage);
-                code = attempt(src.crop((w - side) / 2, (h - side) / 2, side, side), true, false);
-                if (code != null) break;
+    /** Paint contiguous black runs with exact integer edges. The matrix includes quiet zones. */
+    static void paint(BitMatrix modules, int size, Ink ink) {
+        int n = modules.getWidth();
+        if (size < n) throw new IllegalArgumentException("QR output too small");
+        int scale = size / n, pad = (size - n * scale) / 2;
+        for (int row = 0; row < n; row++) {
+            int y = pad + row * scale;
+            for (int x = 0; x < n;) {
+                if (!modules.get(x, row)) { x++; continue; }
+                int left = x++;
+                while (x < n && modules.get(x, row)) x++;
+                ink.run(pad + left * scale, y, pad + x * scale, y + scale);
             }
         }
-        return code;
     }
 
-    static String decodeCamera(byte[] y, int w, int h, int index) {
-        // Vary the crop so that a small code in the middle wins over adjacent labels.
-        float coverage = index % 3 == 0 ? 1f : index % 3 == 1 ? 0.78f : 0.5f;
-        int side = (int) (Math.min(w, h) * coverage);
-        PlanarYUVLuminanceSource src =
-                new PlanarYUVLuminanceSource(
-                        y, w, h, (w - side) / 2, (h - side) / 2, side, side, false);
-        String s = attempt(src, index % 3 == 0, false);
-        if (s == null && index % 2 == 0) s = attempt(src.invert(), true, false);
-        return s;
+    static final class Reader {
+        private static final Map<DecodeHintType, Object> HARD =
+                Collections.singletonMap(DecodeHintType.TRY_HARDER, Boolean.TRUE);
+        private final QRCodeReader qr = new QRCodeReader();
+
+        private String attempt(LuminanceSource source, boolean thorough, boolean global) {
+            try {
+                BinaryBitmap b = new BinaryBitmap(global
+                        ? new GlobalHistogramBinarizer(source) : new HybridBinarizer(source));
+                return qr.decode(b, thorough ? HARD : null).getText();
+            } catch (ReaderException | RuntimeException ignored) {
+                return null;
+            } finally {
+                qr.reset();
+            }
+        }
+
+        // Camera scratch belongs exclusively to this attempt. Invert it in place.
+        String camera(byte[] pixels, int side, int phase) {
+            LuminanceSource src = plane(pixels, side, side);
+            String value = attempt(src, phase % 3 == 0, false);
+            if (value == null && (phase & 1) == 0) {
+                invert(pixels, side * side);
+                value = attempt(src, true, false);
+            }
+            return value;
+        }
+
+        String photo(byte[] pixels, int w, int h) {
+            LuminanceSource src = plane(pixels, w, h);
+            String value = attempt(src, true, false);
+            if (value != null || Thread.currentThread().isInterrupted()) return value;
+            invert(pixels, w * h);
+            value = attempt(src, true, false);
+            if (value != null || Thread.currentThread().isInterrupted()) return value;
+            invert(pixels, w * h);
+            value = attempt(src, true, true);
+            int min = Math.min(w, h);
+            if (value == null && min > 200) {
+                for (int i = 0; i < 2; i++) {
+                    if (Thread.currentThread().isInterrupted()) return null;
+                    int side = (int) (min * (i == 0 ? .82f : .5f));
+                    value = attempt(src.crop((w - side) / 2, (h - side) / 2, side, side), true, false);
+                    if (value != null) break;
+                }
+            }
+            return value;
+        }
+
+        private static LuminanceSource plane(byte[] data, int w, int h) {
+            return new PlanarYUVLuminanceSource(data, w, h, 0, 0, w, h, false);
+        }
+
+        private static void invert(byte[] data, int count) {
+            for (int i = 0; i < count; i++) data[i] = (byte) ~data[i];
+        }
+    }
+
+    // Same channel weighting as ZXing RGBLuminanceSource, converted a strip at a time.
+    static void luminance(int[] rgb, int count, byte[] y, int offset) {
+        for (int i = 0; i < count; i++) {
+            int c = rgb[i];
+            y[offset + i] = (byte) (((c >> 16 & 255) + (c >> 7 & 510) + (c & 255)) >> 2);
+        }
     }
 }

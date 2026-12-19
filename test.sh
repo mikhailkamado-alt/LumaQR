@@ -1,7 +1,8 @@
-#!/bin/bash
-set -eu
+#!/usr/bin/env bash
+set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p build/tests
 lib=app/libs/core-3.5.3.jar
-java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -cp "$lib" -d build/tests app/src/main/java/app/luma/qr/Codes.java tests/CodesTest.java
+j=app/src/main/java/app/luma/qr
+javac --release 8 -Xlint:-options -encoding UTF-8 -cp "$lib" -d build/tests "$j"/{Codes,FrameDecoder,ScanGate,History}.java tests/CodesTest.java
 java -cp "build/tests:$lib" app.luma.qr.CodesTest

@@ -4,7 +4,11 @@ import static android.view.ViewGroup.LayoutParams.*;
 
 import static app.luma.qr.Optics.*;
 
+import android.animation.*;
 import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.Dialog;
+import android.view.animation.PathInterpolator;
 import android.content.res.ColorStateList;
 import android.graphics.*;
 import android.graphics.drawable.*;
@@ -21,10 +25,37 @@ abstract class Ui extends Activity {
     FrameLayout root, scene, hud;
     LinearLayout page;
     int top, bottom, start, end;
-    Optics.Backdrop backdrop;
+    private LinearLayout shell, fading;
+    private FrameLayout content;
+    private Segments nav;
+    private Dialog popup;
+    private boolean lowRam;
+    boolean haptics = true;
+    private static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    private static final TimeInterpolator EASE = new PathInterpolator(.18f, .8f, .23f, 1f);
+    // Closed-form response of a damped spring, normalised for Android's animator clock.
+    private static final TimeInterpolator SPRING = t -> t >= 1f ? 1f :
+            (float) (1 - Math.exp(-8 * t) * (Math.cos(6 * t) + 4.0 / 3 * Math.sin(6 * t)));
+
+    boolean reducedEffects() {
+        return lowRam || getSystemService(PowerManager.class).isPowerSaveMode();
+    }
+
+    boolean motion() {
+        return ValueAnimator.areAnimatorsEnabled();
+    }
+
+    void feedback(View v, boolean success) {
+        if (haptics) v.performHapticFeedback(success
+                ? (Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.CONFIRM
+                        : HapticFeedbackConstants.VIRTUAL_KEY)
+                : HapticFeedbackConstants.CLOCK_TICK);
+    }
+
 
     void initUi() {
         density = getResources().getDisplayMetrics().density;
+        lowRam = getSystemService(ActivityManager.class).isLowRamDevice();
         Window w = getWindow();
         w.setStatusBarColor(Color.TRANSPARENT);
         w.setNavigationBarColor(Color.TRANSPARENT);
@@ -39,8 +70,17 @@ abstract class Ui extends Activity {
         root = new FrameLayout(this);
         scene = new FrameLayout(this);
         hud = new FrameLayout(this);
-        backdrop = new Optics.Backdrop(this);
-        root.addView(backdrop, frame(ALL, ALL));
+        shell = new LinearLayout(this) {
+            @Override protected void onMeasure(int ws, int hs) {
+                int width = Math.min(dp(570), MeasureSpec.getSize(ws));
+                super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), hs);
+            }
+        };
+        shell.setOrientation(LinearLayout.VERTICAL);
+        shell.setGravity(Gravity.CENTER_HORIZONTAL);
+        content = new FrameLayout(this);
+        shell.addView(content, grow());
+        hud.addView(shell, at(ALL, ALL, CENTER));
         root.addView(scene, frame(ALL, ALL));
         root.addView(hud, frame(ALL, ALL));
         root.setOnApplyWindowInsetsListener(
@@ -62,6 +102,7 @@ abstract class Ui extends Activity {
                         bottom = i.getSystemWindowInsetBottom();
                     }
                     hud.setPadding(start, top, end, bottom);
+                    scene.setPadding(start, top, end, bottom);
                     return i;
                 });
         setContentView(root);
@@ -123,14 +164,34 @@ abstract class Ui extends Activity {
         v.setBackground(new Glass(density, r, style));
     }
 
+    private Animator pressScale(float to, long duration, TimeInterpolator interpolator) {
+        ObjectAnimator a = ObjectAnimator.ofPropertyValuesHolder((Object) null,
+                PropertyValuesHolder.ofFloat(View.SCALE_X, to),
+                PropertyValuesHolder.ofFloat(View.SCALE_Y, to));
+        a.setDuration(duration);
+        a.setInterpolator(interpolator);
+        return a;
+    }
+
     void press(View v, Runnable action) {
         v.setClickable(true);
+        v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         v.setFocusable(true);
         GradientDrawable mask = new GradientDrawable();
         mask.setColor(Color.WHITE);
         mask.setCornerRadius(dp(24));
-        v.setForeground(new RippleDrawable(ColorStateList.valueOf(0x35d5feff), null, mask));
-        v.setOnClickListener(clicked -> action.run());
+        v.setForeground(new RippleDrawable(ColorStateList.valueOf(0x28ffffff), null, mask));
+        if (!lowRam && motion()) {
+            StateListAnimator press = new StateListAnimator();
+            press.addState(new int[]{android.R.attr.state_pressed, android.R.attr.state_enabled},
+                    pressScale(.972f, 100, EASE));
+            press.addState(new int[0], pressScale(1f, 210, SPRING));
+            v.setStateListAnimator(press);
+        }
+        v.setOnClickListener(clicked -> {
+            feedback(clicked, false);
+            action.run();
+        });
     }
 
     TextView txt(String value, float size, int color, boolean bold) {
@@ -139,7 +200,7 @@ abstract class Ui extends Activity {
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
         t.setTextColor(color);
         t.setIncludeFontPadding(false);
-        t.setTypeface(Typeface.create(bold ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
+        t.setTypeface(bold ? MEDIUM : Typeface.DEFAULT);
         t.setLineSpacing(dp(2), 1);
         t.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         return t;
@@ -170,7 +231,7 @@ abstract class Ui extends Activity {
         ImageView b = icon(res, color);
         pad(b, 12, 12);
         panel(b, 30, PILL);
-        press(b, tap);
+        if (tap != null) press(b, tap);
         b.setContentDescription(desc);
         return b;
     }
@@ -180,9 +241,9 @@ abstract class Ui extends Activity {
         b.setGravity(CENTER);
         pad(b, 12, 0);
         panel(b, 30, style);
-        press(b, tap);
+        if (tap != null) press(b, tap);
         b.setContentDescription(title);
-        int color = style == ACTION ? INK : style == DANGER ? 0xffffb7c8 : WHITE;
+        int color = style == ACTION ? INK : WHITE;
         if (res != 0) {
             b.addView(icon(res, color), lp(21, 21));
             space(b, 9);
@@ -198,7 +259,7 @@ abstract class Ui extends Activity {
         e.setTextSize(16);
         e.setTypeface(Typeface.DEFAULT);
         e.setHint(hint);
-        e.setHintTextColor(0xffa4b1ce);
+        e.setHintTextColor(0xffa1a1a1);
         e.setTextColor(WHITE);
         e.setSingleLine(lines == 1);
         e.setInputType(type);
@@ -223,20 +284,187 @@ abstract class Ui extends Activity {
         }
     }
 
-    void reset(boolean scan) {
+    void dismissPopup() {
+        if (popup != null) popup.dismiss();
+        popup = null;
+    }
+
+    private void endFade() {
+        if (fading == null) return;
+        fading.animate().cancel();
+        content.getOverlay().remove(fading);
+        fading = null;
+    }
+
+    void reset(int from, int to, boolean enteringScanner) {
         hideIme();
-        hud.removeAllViews();
+        dismissPopup();
+        endFade();
+        boolean animate = page != null && page.isLaidOut() && motion() && from != to;
+        boolean reduced = lowRam || (animate && reducedEffects());
+        if (page != null) {
+            page.animate().cancel();
+            content.removeView(page);
+            if (animate && !reduced) {
+                fading = page;
+                content.getOverlay().add(fading);
+                fading.animate().alpha(0).setDuration(150).setInterpolator(EASE)
+                        .withEndAction(this::endFade).start();
+            }
+        }
         scene.removeAllViews();
         page = column();
-        FrameLayout.LayoutParams params = at(ALL, ALL, CENTER);
-        int max = dp(570), width = getResources().getDisplayMetrics().widthPixels;
-        if (width > max) params.width = max;
-        hud.addView(page, params);
-        if (!scan) {
-            View shade = new View(this);
-            shade.setBackgroundColor(0x7202091d);
-            scene.addView(shade, frame(ALL, ALL));
+        content.addView(page, frame(ALL, ALL));
+        if (animate) {
+            page.setAlpha(.12f);
+            if (!enteringScanner && !reduced) {
+                page.setTranslationY(dp(10));
+                page.setScaleX(.988f);
+                page.setScaleY(.988f);
+            }
+            page.animate().alpha(1).translationY(0).scaleX(1).scaleY(1)
+                    .setDuration(reduced ? 150 : 235).setInterpolator(EASE).start();
         }
+    }
+
+    /** One highlight behind the controls, with no view relayout on animation ticks. */
+    final class Segments extends LinearLayout {
+        private final Glass indicator;
+        private ValueAnimator animator;
+        private int selected = -1;
+        private float position;
+
+        Segments(boolean large) {
+            super(Ui.this);
+            setOrientation(HORIZONTAL);
+            setGravity(Gravity.CENTER_VERTICAL);
+            int inset = large ? 6 : 5;
+            pad(this, inset, inset);
+            panel(this, large ? 38 : 26, PANEL);
+            indicator = new Glass(density, large ? 30 : 22, ACTIVE);
+        }
+
+        void select(int to, boolean animate) {
+            if (selected == to) return;
+            if (animator != null) animator.cancel();
+            for (int i = 0; i < getChildCount(); i++) {
+                View item = getChildAt(i);
+                item.setSelected(i == to);
+                int color = i == to ? WHITE : MUTED;
+                if (item instanceof TextView) ((TextView) item).setTextColor(color);
+                else {
+                    LinearLayout stack = (LinearLayout) item;
+                    ((ImageView) stack.getChildAt(0)).setColorFilter(color);
+                    ((TextView) stack.getChildAt(2)).setTextColor(color);
+                }
+            }
+            if (animate && selected >= 0 && isLaidOut() && motion()) {
+                animator = ValueAnimator.ofFloat(position, to);
+                animator.setDuration(285);
+                animator.setInterpolator(SPRING);
+                animator.addUpdateListener(a -> {
+                    position = (float) a.getAnimatedValue();
+                    invalidate();
+                });
+                animator.start();
+            } else {
+                position = to;
+                invalidate();
+            }
+            selected = to;
+        }
+
+        @Override protected void dispatchDraw(Canvas canvas) {
+            if (selected >= 0) {
+                View first = getChildAt(0);
+                float stride = (getWidth() - getPaddingLeft() - getPaddingRight())
+                        / (float) getChildCount();
+                int save = canvas.save();
+                canvas.translate(first.getLeft() + position * stride, first.getTop());
+                indicator.setBounds(0, 0, first.getWidth(), first.getHeight());
+                indicator.draw(canvas);
+                canvas.restoreToCount(save);
+            }
+            super.dispatchDraw(canvas);
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            if (animator != null) animator.end();
+            super.onDetachedFromWindow();
+        }
+    }
+
+    void navigation(int selection, java.util.function.IntConsumer listener) {
+        if (selection < 0) {
+            if (nav != null) nav.setVisibility(View.GONE);
+            return;
+        }
+        if (nav == null) {
+            nav = new Segments(true);
+            int[] icons = {R.drawable.ic_scan, R.drawable.ic_create, R.drawable.ic_history};
+            String[] labels = {"Сканер", "Создать", "История"};
+            for (int i = 0; i < labels.length; i++) {
+                int index = i;
+                LinearLayout b = column();
+                b.setGravity(CENTER);
+                b.setContentDescription(labels[i]);
+                b.addView(icon(icons[i], WHITE), lp(23, 23));
+                space(b, 3);
+                TextView label = center(labels[i], 12, WHITE, true);
+                fit(label, 10, 12);
+                b.addView(label, lp(ALL, 17));
+                press(b, () -> { if (!b.isSelected()) listener.accept(index); });
+                nav.addView(b, flex(59));
+            }
+            LinearLayout.LayoutParams p = lp(ALL, 72);
+            p.setMargins(dp(17), dp(8), dp(17), dp(14));
+            shell.addView(nav, p);
+        }
+        boolean visible = nav.getVisibility() == View.VISIBLE;
+        nav.setVisibility(View.VISIBLE);
+        nav.select(selection, visible);
+        if (!visible && motion()) {
+            nav.setAlpha(0f);
+            nav.animate().alpha(1).setDuration(170).setInterpolator(EASE).start();
+        }
+    }
+
+    void dialog(String title, String message, String positive, Runnable action) {
+        dismissPopup();
+        Dialog dialog = new Dialog(this, android.R.style.Theme_Material_Dialog_NoActionBar);
+        popup = dialog;
+        dialog.setOnDismissListener(d -> { if (popup == dialog) popup = null; });
+        LinearLayout box = column();
+        pad(box, 20, 20);
+        box.addView(txt(title, 21, WHITE, true), lp(ALL, AUTO));
+        space(box, 13);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(txt(message, 15, MUTED, false), frame(ALL, AUTO));
+        LinearLayout.LayoutParams textParams = lp(ALL, AUTO);
+        textParams.weight = 1;
+        box.addView(scroll, textParams);
+        space(box, 20);
+        LinearLayout actions = row();
+        if (action != null) {
+            actions.addView(button("Отмена", 0, PILL, dialog::dismiss), flex(48));
+            space(actions, 10);
+        }
+        actions.addView(button(positive, 0, ACTION, () -> {
+            dialog.dismiss();
+            if (action != null) action.run();
+        }), flex(48));
+        box.addView(actions, lp(ALL, 48));
+        dialog.setContentView(box);
+        Window w = dialog.getWindow();
+        w.setBackgroundDrawable(new Glass(density, 28, PANEL));
+        w.setDimAmount(.62f);
+        if (Build.VERSION.SDK_INT >= 31 && !reducedEffects()
+                && getWindowManager().isCrossWindowBlurEnabled()) w.setBackgroundBlurRadius(dp(14));
+        w.setWindowAnimations(motion() ? R.style.GlassWindow : 0);
+        dialog.setCanceledOnTouchOutside(true);
+        dialog.show();
+        int width = root.getWidth() > 0 ? root.getWidth() : getResources().getDisplayMetrics().widthPixels;
+        w.setLayout(Math.max(1, Math.min(dp(440), width - dp(36))), AUTO);
     }
 
     LinearLayout titleRow(String name, Runnable back) {
@@ -268,30 +496,26 @@ abstract class Ui extends Activity {
     }
 
     void caption(LinearLayout box, String title) {
-        TextView t = txt(title, 14, 0xffd3e2f8, true);
+        TextView t = txt(title, 14, 0xffdedede, true);
         t.setPadding(dp(3), dp(8), 0, dp(9));
         box.addView(t, lp(ALL, AUTO));
     }
 
     LinearLayout tabs(String[] names, int selection, java.util.function.IntConsumer listener) {
-        LinearLayout shell = row();
-        pad(shell, 5, 5);
-        panel(shell, 26, PANEL);
+        Segments bar = new Segments(false);
         for (int i = 0; i < names.length; i++) {
-            int idx = i;
-            boolean on = i == selection;
-            TextView t = center(names[i], 14, on ? AQUA : WHITE, true);
+            int index = i;
+            TextView t = center(names[i], 14, WHITE, true);
             fit(t, 11, 14);
-            if (on) panel(t, 22, ACTIVE);
-            press(
-                    t,
-                    () -> {
-                        if (!on) listener.accept(idx);
-                    });
-            t.setSelected(on);
-            shell.addView(t, flex(40));
+            press(t, () -> {
+                if (t.isSelected()) return;
+                bar.select(index, true);
+                listener.accept(index);
+            });
+            bar.addView(t, flex(40));
         }
-        return shell;
+        bar.select(selection, false);
+        return bar;
     }
 
     void notice(String msg) {

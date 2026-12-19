@@ -8,6 +8,10 @@ app/build/
 *.keystore
 *.p12
 *.apk
+*.pass
+*.pem
+*.pk8
+*.idsig
 
 # Local credentials and Android signing material
 .env

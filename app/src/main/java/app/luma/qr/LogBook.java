@@ -1,60 +1,53 @@
 package app.luma.qr;
 
 import android.content.SharedPreferences;
-
+import android.os.Handler;
+import android.os.Looper;
 import org.json.*;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
 
-/** App-private, bounded history. A repeated code moves to the top without losing its star. */
-final class LogBook {
-    static final class Entry {
-        final String text;
-        final long time;
-        final boolean made;
-        boolean star;
-
-        Entry(String text, long time, boolean made, boolean star) {
-            this.text = text;
-            this.time = time;
-            this.made = made;
-            this.star = star;
-        }
-    }
+/** The visible list is main-thread owned. Only snapshots cross the serial I/O queue. */
+final class LogBook extends History {
+    private static final Executor IO = new ThreadPoolExecutor(0, 1, 15, TimeUnit.SECONDS,
+            new LinkedBlockingQueue<>(), r -> new Thread(r, "QR history"));
 
     private final SharedPreferences prefs;
-    final ArrayList<Entry> entries = new ArrayList<>();
+    private final AtomicInteger revision = new AtomicInteger();
+    boolean loaded;
 
-    LogBook(SharedPreferences p) {
+    LogBook(SharedPreferences p, Runnable onLoaded) {
         prefs = p;
-        try {
-            JSONArray a = new JSONArray(p.getString("log", "[]"));
-            for (int i = 0; i < a.length(); i++) {
-                JSONObject o = a.getJSONObject(i);
-                String s = o.getString("s");
-                if (!Codes.privateCode(s))
-                    entries.add(new Entry(s, o.getLong("t"), o.optBoolean("g"), o.optBoolean("f")));
-            }
-        } catch (JSONException ignored) {
-        }
-    }
-
-    Entry find(String s) {
-        for (Entry e : entries) if (e.text.equals(s)) return e;
-        return null;
+        Handler ui = new Handler(Looper.getMainLooper());
+        IO.execute(() -> {
+            ArrayList<Entry> restored = new ArrayList<>();
+            HashSet<String> seen = new HashSet<>();
+            try {
+                JSONArray a = new JSONArray(prefs.getString("log", "[]"));
+                for (int i = 0; i < a.length() && restored.size() < LIMIT; i++) {
+                    JSONObject o = a.optJSONObject(i);
+                    if (o == null || !o.has("s") || !o.has("t")) continue;
+                    String s = o.optString("s", "");
+                    if (!s.isEmpty() && !Codes.privateCode(s) && seen.add(s))
+                        restored.add(new Entry(s, o.optLong("t"), o.optBoolean("g"), o.optBoolean("f")));
+                }
+            } catch (JSONException | ClassCastException ignored) {}
+            ui.post(() -> {
+                // A scan can finish before a large history is restored.
+                boolean changed = !entries.isEmpty();
+                merge(restored);
+                loaded = true;
+                if (changed) save();
+                onLoaded.run();
+            });
+        });
     }
 
     void add(String s, boolean made) {
-        if (!prefs.getBoolean("history", true) || Codes.privateCode(s)) return;
-        Entry prev = find(s);
-        if (prev != null) entries.remove(prev);
-        entries.add(0, new Entry(s, System.currentTimeMillis(), made, prev != null && prev.star));
-        if (entries.size() > 150) {
-            int i = entries.size() - 1;
-            while (i > 0 && entries.get(i).star) i--;
-            entries.remove(i);
-        }
-        save();
+        if (record(s, made, prefs.getBoolean("history", true))) save();
     }
 
     void remove(Entry e) {
@@ -68,17 +61,20 @@ final class LogBook {
     }
 
     void save() {
-        JSONArray a = new JSONArray();
-        try {
-            for (Entry e : entries)
-                a.put(
-                        new JSONObject()
-                                .put("s", e.text)
-                                .put("t", e.time)
-                                .put("g", e.made)
-                                .put("f", e.star));
-            prefs.edit().putString("log", a.toString()).apply();
-        } catch (JSONException ignored) {
-        }
+        if (!loaded) return;
+        ArrayList<Entry> snapshot = new ArrayList<>(entries.size());
+        for (Entry e : entries) snapshot.add(new Entry(e.text, e.time, e.made, e.star));
+        int version = revision.incrementAndGet();
+        IO.execute(() -> {
+            if (revision.get() != version) return;
+            JSONArray a = new JSONArray();
+            try {
+                for (Entry e : snapshot) {
+                    a.put(new JSONObject().put("s", e.text).put("t", e.time)
+                            .put("g", e.made).put("f", e.star));
+                }
+                if (version == revision.get()) prefs.edit().putString("log", a.toString()).commit();
+            } catch (JSONException ignored) {}
+        });
     }
 }

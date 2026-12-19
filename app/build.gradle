@@ -1,14 +1,26 @@
 plugins { id 'com.android.application' }
 
+def alongside = project.hasProperty('lumaSideBySide')
+
 android {
     namespace 'app.luma.qr'
     compileSdk 35
+    buildToolsVersion '35.0.0'
     defaultConfig {
-        applicationId 'app.luma.qr'
+        applicationId = alongside ? 'app.luma.qr.glass' : 'app.luma.qr'
+        manifestPlaceholders = [lumaLabel: alongside ? 'Luma QR Black' : 'Luma QR']
         minSdk 26
         targetSdk 35
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName "1.1"
+    }
+    buildTypes {
+        release {
+            debuggable false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8

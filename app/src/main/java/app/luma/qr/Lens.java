@@ -11,7 +11,6 @@ import android.os.*;
 import android.util.Size;
 import android.view.*;
 
-import java.nio.ByteBuffer;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -21,12 +20,17 @@ final class Lens implements TextureView.SurfaceTextureListener {
     interface Events {
         void ready(boolean flash, float maxZoom);
 
+        void firstFrame();
+
         void found(String text);
 
         void error(String description);
     }
 
-    private final CameraManager manager;
+    private final Context app;
+    private final FrameDecoder decoder = new FrameDecoder();
+    private final ScanGate gate;
+    private final boolean economical;
     private final TextureView preview;
     private final Events events;
     private final HandlerThread thread = new HandlerThread("Camera");
@@ -46,12 +50,26 @@ final class Lens implements TextureView.SurfaceTextureListener {
     private boolean flash, torch;
     private float capacity = 1, zoom = 1;
     private Rect active;
-    private byte[] data;
-    private int sequence;
+    private boolean opening, released;
+    private int phase, samples;
     private long next;
+    private volatile long lastCost;
+    private volatile boolean desiredTorch;
+    private volatile float desiredZoom = 1f;
+    private final Runnable applyOptions = () -> {
+        if (closed) return;
+        float z = Math.min(capacity, Math.max(1, desiredZoom));
+        if (torch == desiredTorch && zoom == z) return;
+        torch = desiredTorch;
+        zoom = z;
+        update();
+    };
 
-    Lens(Context context, TextureView view, Events listener) {
-        manager = (CameraManager) context.getSystemService(Context.CAMERA_SERVICE);
+    Lens(Context context, TextureView view, ScanGate gate, boolean economical, Events listener) {
+        app = context.getApplicationContext();
+        this.gate = gate;
+        this.economical = economical;
+        gate.restart();
         preview = view;
         events = listener;
         thread.start();
@@ -75,7 +93,14 @@ final class Lens implements TextureView.SurfaceTextureListener {
         return true;
     }
 
-    public void onSurfaceTextureUpdated(SurfaceTexture texture) {}
+    private boolean visible;
+
+    public void onSurfaceTextureUpdated(SurfaceTexture texture) {
+        if (!closed && !visible) {
+            visible = true;
+            events.firstFrame();
+        }
+    }
 
     private void fail(String msg) {
         ui.post(
@@ -84,44 +109,56 @@ final class Lens implements TextureView.SurfaceTextureListener {
                 });
     }
 
+    private static Size closest(Size[] options, List<Size> common) {
+        Size chosen = null;
+        long best = Long.MAX_VALUE;
+        for (Size s : options) {
+            if (common != null && !common.contains(s)) continue;
+            int w = s.getWidth(), h = s.getHeight();
+            long cost = (w > 1920 || h > 1080 ? 1000000 : 0)
+                    + Math.abs(1280 - w) + Math.abs(720 - h);
+            if (cost < best) {
+                best = cost;
+                chosen = s;
+            }
+        }
+        return chosen;
+    }
+
     @SuppressLint("MissingPermission")
     private void open(SurfaceTexture texture) {
-        if (closed) return;
+        if (closed || opening || device != null || sink != null) return;
         try {
+            CameraManager manager = app.getSystemService(CameraManager.class);
             String id = null;
+            CameraCharacteristics c = null;
             for (String name : manager.getCameraIdList()) {
-                CameraCharacteristics c = manager.getCameraCharacteristics(name);
-                if (id == null) id = name;
-                if (Integer.valueOf(CameraCharacteristics.LENS_FACING_BACK)
-                        .equals(c.get(CameraCharacteristics.LENS_FACING))) {
+                CameraCharacteristics info = manager.getCameraCharacteristics(name);
+                boolean back = Integer.valueOf(CameraCharacteristics.LENS_FACING_BACK)
+                        .equals(info.get(CameraCharacteristics.LENS_FACING));
+                if (id == null || back) {
                     id = name;
-                    break;
+                    c = info;
                 }
+                if (back) break;
             }
             if (id == null) {
                 fail("Камера не найдена");
                 return;
             }
-            CameraCharacteristics c = manager.getCameraCharacteristics(id);
-            StreamConfigurationMap map =
-                    c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+            if (closed) return;
+            StreamConfigurationMap map = c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
             if (map == null) throw new IllegalStateException();
-            List<Size> yuv = Arrays.asList(map.getOutputSizes(ImageFormat.YUV_420_888));
-            Size chosen = null;
-            long best = Long.MAX_VALUE;
-            for (Size s : map.getOutputSizes(SurfaceTexture.class)) {
-                if (!yuv.contains(s)) continue;
-                int w = s.getWidth(), h = s.getHeight();
-                long cost =
-                        (w > 1920 || h > 1080 ? 1000000 : 0)
-                                + Math.abs(1280 - w)
-                                + Math.abs(720 - h);
-                if (cost < best) {
-                    best = cost;
-                    chosen = s;
-                }
+            Size[] yuv = map.getOutputSizes(ImageFormat.YUV_420_888);
+            Size[] previews = map.getOutputSizes(SurfaceTexture.class);
+            Size chosen = closest(previews, Arrays.asList(yuv));
+            // Some devices expose disjoint preview and analysis stream sizes.
+            Size analysis = chosen;
+            if (chosen == null) {
+                chosen = closest(previews, null);
+                analysis = closest(yuv, null);
             }
-            if (chosen == null) throw new IllegalStateException();
+            if (chosen == null || analysis == null) throw new IllegalStateException();
             Integer angle = c.get(CameraCharacteristics.SENSOR_ORIENTATION);
             sensor = angle == null ? 90 : angle;
             output = chosen;
@@ -141,16 +178,20 @@ final class Lens implements TextureView.SurfaceTextureListener {
             int w = chosen.getWidth(), h = chosen.getHeight();
             texture.setDefaultBufferSize(w, h);
             surface = new Surface(texture);
-            sink = ImageReader.newInstance(w, h, ImageFormat.YUV_420_888, 3);
+            sink = ImageReader.newInstance(analysis.getWidth(), analysis.getHeight(),
+                    ImageFormat.YUV_420_888, 2);
             sink.setOnImageAvailableListener(this::onFrame, camera);
             ui.post(this::transform);
-            if (!closed)
-                manager.openCamera(
+            if (closed) return;
+            opening = true;
+            manager.openCamera(
                         id,
                         new CameraDevice.StateCallback() {
                             public void onOpened(CameraDevice d) {
+                                opening = false;
                                 if (closed) {
                                     d.close();
+                                    if (released) thread.quitSafely();
                                     return;
                                 }
                                 device = d;
@@ -158,17 +199,22 @@ final class Lens implements TextureView.SurfaceTextureListener {
                             }
 
                             public void onDisconnected(CameraDevice d) {
+                                opening = false;
                                 d.close();
-                                fail("Камера отключена");
+                                if (released) thread.quitSafely();
+                                else fail("Камера отключена");
                             }
 
                             public void onError(CameraDevice d, int code) {
+                                opening = false;
                                 d.close();
-                                fail("Камера занята или отключена");
+                                if (released) thread.quitSafely();
+                                else fail("Камера занята или отключена");
                             }
                         },
                         camera);
-        } catch (Exception e) {
+        } catch (Exception | OutOfMemoryError e) {
+            opening = false;
             fail("Не удалось запустить камеру");
         }
     }
@@ -214,7 +260,7 @@ final class Lens implements TextureView.SurfaceTextureListener {
                             update();
                             ui.post(
                                     () -> {
-                                        if (!closed) events.ready(flash, capacity);
+                                        if (!closed && !delivered) events.ready(flash, capacity);
                                     });
                         }
 
@@ -230,13 +276,11 @@ final class Lens implements TextureView.SurfaceTextureListener {
     }
 
     void options(boolean light, float factor) {
-        if (!closed)
-            camera.post(
-                    () -> {
-                        torch = light;
-                        zoom = Math.min(capacity, Math.max(1, factor));
-                        update();
-                    });
+        if (closed || delivered) return;
+        desiredTorch = light;
+        desiredZoom = factor;
+        camera.removeCallbacks(applyOptions);
+        camera.post(applyOptions);
     }
 
     private void update() {
@@ -261,42 +305,48 @@ final class Lens implements TextureView.SurfaceTextureListener {
 
     private void onFrame(ImageReader reader) {
         if (closed || delivered) return;
+        boolean acquired = false;
         try (Image frame = reader.acquireLatestImage()) {
             long now = SystemClock.elapsedRealtime();
             if (frame == null || now < next || !decoding.compareAndSet(false, true)) return;
-            next = now + 120;
-            int w = frame.getWidth(), h = frame.getHeight();
+            acquired = true;
+            // Faster first pass, then reduce polling. Never queue another frame.
+            int interval = samples < 6 ? 85 : economical ? 180 : 120;
+            next = now + Math.max(interval, Math.min(350L, lastCost * 2));
             Image.Plane y = frame.getPlanes()[0];
-            ByteBuffer b = y.getBuffer();
-            int pos = b.position();
-            if (data == null || data.length != w * h) data = new byte[w * h];
-            if (y.getRowStride() == w && y.getPixelStride() == 1) b.get(data);
-            else
-                for (int row = 0; row < h; row++) {
-                    int start = pos + row * y.getRowStride();
-                    if (y.getPixelStride() == 1) {
-                        b.position(start);
-                        b.get(data, row * w, w);
-                    } else
-                        for (int col = 0; col < w; col++)
-                            data[row * w + col] = b.get(start + col * y.getPixelStride());
-                }
-            readers.execute(
-                    () -> {
-                        try {
-                            String content = Codes.decodeCamera(data, w, h, sequence++);
-                            if (content != null && !content.isEmpty() && !closed) {
-                                delivered = true;
-                                ui.post(
-                                        () -> {
-                                            if (!closed) events.found(content);
-                                        });
-                            }
-                        } finally {
-                            decoding.set(false);
-                        }
-                    });
-        } catch (RuntimeException e) {
+            int current = phase;
+            decoder.capture(y.getBuffer(), frame.getWidth(), frame.getHeight(),
+                    y.getRowStride(), y.getPixelStride(), current);
+            phase = (current + 1) % 6;
+            if (samples < 6) samples++;
+            readers.execute(() -> decode(current));
+            acquired = false; // worker releases the reservation
+        } catch (RuntimeException | OutOfMemoryError problem) {
+            if (acquired) {
+                decoding.set(false);
+                fail("Не удалось обработать кадр");
+            }
+        }
+    }
+
+    private void decode(int current) {
+        long start = SystemClock.elapsedRealtime();
+        try {
+            if (closed) return;
+            String value = decoder.read();
+            if (!closed && gate.candidate(value, current, SystemClock.elapsedRealtime())) {
+                delivered = true;
+                ui.post(() -> {
+                    if (!closed) {
+                        gate.delivered(value);
+                        events.found(value);
+                    }
+                });
+            }
+        } catch (RuntimeException | OutOfMemoryError error) {
+            fail("Не удалось распознать кадр");
+        } finally {
+            lastCost = SystemClock.elapsedRealtime() - start;
             decoding.set(false);
         }
     }
@@ -305,14 +355,26 @@ final class Lens implements TextureView.SurfaceTextureListener {
         if (closed) return;
         closed = true;
         preview.setSurfaceTextureListener(null);
-        camera.post(
-                () -> {
-                    if (session != null) session.close();
-                    if (device != null) device.close();
-                    if (sink != null) sink.close();
-                    if (surface != null) surface.release();
-                    readers.shutdownNow();
-                    thread.quitSafely();
-                });
+        ui.removeCallbacksAndMessages(null);
+        camera.post(() -> {
+            readers.shutdownNow();
+            // The camera callback queue must stay alive if close races openCamera().
+            // Otherwise a late onOpened cannot close the device.
+            try {
+                if (sink != null) sink.setOnImageAvailableListener(null, null);
+            } catch (RuntimeException ignored) {}
+            try {
+                if (session != null) session.close();
+            } catch (RuntimeException ignored) {}
+            try {
+                if (device != null) device.close();
+            } catch (RuntimeException ignored) {}
+            try {
+                if (sink != null) sink.close();
+            } catch (RuntimeException ignored) {}
+            if (surface != null) surface.release();
+            released = true;
+            if (!opening) thread.quitSafely();
+        });
     }
 }
