@@ -1,0 +1,23 @@
+.gradle/
+.idea/
+local.properties
+build/
+app/build/
+*.iml
+*.jks
+*.keystore
+*.p12
+*.apk
+
+# Local credentials and Android signing material
+.env
+.env.*
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.pass
+*.pem
+*.key
+*.apk
+*.aab
